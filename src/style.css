@@ -327,7 +327,7 @@ body:has(.layout[data-theme="red"]) { background: #1a121a; }
 }
 .palette-item.chosen { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-deep); }
 .block-form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-top: 12px; }
-.block-form.is-placeholder { visibility: hidden; }
+.block-form.is-placeholder { display: none; }
 .block-form label, .settings-form label { display: flex; flex-direction: column; gap: 5px; color: var(--text); font-size: 12px; font-weight: 700; }
 input, select {
   min-width: 0;
