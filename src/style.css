@@ -308,7 +308,7 @@ body:has(.layout[data-theme="red"]) { background: #1a121a; }
 .schedule-block span { margin-left: auto; font-size: 10px; font-weight: 650; white-space: nowrap; }
 .schedule-block.meeting { border-color: #624c7e; border-left-color: #ad85ed; background: #382a4d; color: #d7baff; }
 .schedule-block.selected { outline: 2px solid var(--accent); outline-offset: 1px; }
-.edit-panel { padding: 14px 18px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.edit-panel { padding: 14px 18px 0; border-bottom: 1px solid var(--line); background: var(--surface); }
 .edit-hint { margin: 0 0 10px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .palette { display: flex; flex-wrap: wrap; gap: 6px; }
 .palette.return-target { outline: 1px dashed var(--accent); outline-offset: 4px; }
@@ -378,6 +378,7 @@ input, select {
 .diary-card textarea {
   display: block;
   width: 100%;
+  height: 160px;
   min-height: 110px;
   resize: vertical;
   padding: 10px;
@@ -386,7 +387,8 @@ input, select {
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--diary-font-size, 24px);
+  line-height: 1.45;
 }
 .diary-card textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .water-total { color: var(--muted); font-size: 12px; font-weight: 650; white-space: nowrap; }
@@ -466,7 +468,11 @@ input, select {
   color: white;
   font-size: 13px;
   line-height: 1.5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
+.notice-countdown { flex: 0 0 auto; color: var(--muted); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .startup-error { max-width: 500px; margin: 12vh auto; padding: 24px; }
 
 @media (max-width: 1050px) {

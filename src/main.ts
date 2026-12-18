@@ -20,6 +20,8 @@ let suppressClickUntil = 0
 let selectedMeeting = false
 let settingsWeek: Week = weekFor(new Date())
 let notice = ''
+let noticeUntil = 0
+let noticeTimer: number | undefined
 let saveQueue: Promise<void> = Promise.resolve()
 let actionQueue: Promise<void> = Promise.resolve()
 let lastDate = dateKey(new Date())
@@ -100,22 +102,42 @@ async function refreshClock(): Promise<ClockSample> {
 function persist(): void {
   const snapshot = structuredClone(state)
   saveQueue = saveQueue.then(() => saveState(snapshot)).catch(() => {
-    notice = 'Could not save to this device. Your current changes are still open here.'
-    showNotice()
+    tell('Could not save to this device. Your current changes are still open here.')
   })
 }
 
 function showNotice(): void {
   const box = document.querySelector<HTMLElement>('#notice')
   if (box) {
-    box.textContent = notice
+    const message = box.querySelector<HTMLElement>('.notice-message')!
+    const countdown = box.querySelector<HTMLElement>('.notice-countdown')!
+    if (message.textContent !== notice) message.textContent = notice
+    const remaining = `${noticeSeconds()}s`
+    if (countdown.textContent !== remaining) countdown.textContent = remaining
     box.hidden = !notice
   }
 }
 
+function noticeSeconds(): number {
+  return Math.max(0, Math.ceil((noticeUntil - performance.now()) / 1000))
+}
+
 function tell(message: string): void {
+  window.clearInterval(noticeTimer)
+  noticeTimer = undefined
   notice = message
+  noticeUntil = message ? performance.now() + 5000 : 0
   showNotice()
+  if (!message) return
+  noticeTimer = window.setInterval(() => {
+    if (noticeSeconds() === 0) {
+      window.clearInterval(noticeTimer)
+      noticeTimer = undefined
+      notice = ''
+      noticeUntil = 0
+    }
+    showNotice()
+  }, 200)
 }
 
 function today(): Date { return new Date() }
@@ -143,7 +165,7 @@ function shell(content: string): string {
         <span class="local-status"><i></i> Local data</span>
         <button class="nav-item ${page === 'settings' ? 'active' : ''}" data-action="settings" ${page === 'settings' ? 'aria-current="page"' : ''}>${icon('settings')}<span>Settings</span></button>
       </header>
-      <main class="content">${content}<div id="notice" class="notice" role="status" ${notice ? '' : 'hidden'}>${escape(notice)}</div></main>
+      <main class="content">${content}<div id="notice" class="notice" role="status" ${notice ? '' : 'hidden'}><span class="notice-message">${escape(notice)}</span><span class="notice-countdown" aria-hidden="true">${noticeSeconds()}s</span></div></main>
     </div>
   </div>`
 }
@@ -279,6 +301,11 @@ function diaryCard(): string {
   </section>`
 }
 
+function sizeDiaryText(diary: HTMLTextAreaElement): void {
+  const density = Math.max(0, Math.min(1, (diary.value.length - 80) / 520))
+  diary.style.setProperty('--diary-font-size', `${24 - 8 * density}px`)
+}
+
 function customPresetList(): string {
   const presets = state.templates[settingsWeek].customPresets
   return presets.length ? `<div class="custom-list">${presets.map(item => `<div class="custom-row">
@@ -332,7 +359,7 @@ async function replaceLocalData(next: AppState | null): Promise<void> {
     selectedBlock = selectedPreset = null
     selectedMeeting = false
     settingsWeek = currentWeek()
-    notice = next ? 'Backup imported. Any restored stopwatch is paused.' : 'Local data cleared.'
+    tell(next ? 'Backup imported. Any restored stopwatch is paused.' : 'Local data cleared.')
     render()
   } finally {
     replacing = false
@@ -359,7 +386,10 @@ function render(): void {
   const timeline = document.querySelector<HTMLElement>('.timeline-scroll')
   if (timeline) timeline.scrollTop = scrollTop
   const diary = document.querySelector<HTMLTextAreaElement>('#diary-note')
-  if (diary) diary.value = state.diary
+  if (diary) {
+    diary.value = state.diary
+    sizeDiaryText(diary)
+  }
 }
 
 function anchorTimelineToNow(): void {
@@ -679,6 +709,7 @@ root.addEventListener('input', event => {
   if (replacing) return
   if (event.target instanceof HTMLTextAreaElement && event.target.id === 'diary-note') {
     state.diary = event.target.value
+    sizeDiaryText(event.target)
     persist()
   }
 })
@@ -742,14 +773,14 @@ root.addEventListener('submit', event => {
     if (!name || !Number.isInteger(duration) || duration < 5 || duration > 720 || (week !== 'blue' && week !== 'red')) return tell('Enter a valid block name and duration.')
     settingsWeek = week
     state.templates[week].customPresets.push({ id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, name, duration, kind: scheduleKind(name) })
-    notice = 'Time block added to the template.'
+    tell('Time block added to the template.')
     persist()
     render()
   } else if (form.id === 'movement-form') {
     const movement = String(data.get('movement') ?? '') === '' ? null : Number(data.get('movement'))
     if (movement !== null && (!Number.isInteger(movement) || movement < 1 || movement > 720)) return tell('Enter a valid reminder interval.')
     state.movementMinutes = movement
-    notice = 'Movement reminder interval saved.'
+    tell('Movement reminder interval saved.')
     persist()
     render()
   }
