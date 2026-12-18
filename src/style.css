@@ -307,8 +307,6 @@ svg { flex-shrink: 0; }
 .schedule-block span { margin-left: auto; font-size: 10px; font-weight: 650; white-space: nowrap; }
 .schedule-block.meeting { border-color: #e3d8f5; border-left-color: #8a61c4; background: #f2ebfc; color: #67439b; }
 .schedule-block.selected { outline: 2px solid var(--accent); outline-offset: 1px; }
-.schedule-block.kind-walk, .schedule-block.kind-workout { border-left-color: #299261; background: #e6f7ed; color: #226c4c; }
-.schedule-block.kind-lunch, .schedule-block.kind-coffee { border-left-color: #cf893c; background: #fff3e1; color: #8d571f; }
 .edit-panel { padding: 14px 18px; border-bottom: 1px solid #e8edf4; background: #f8faff; }
 .edit-hint { margin: 0 0 10px; color: #61718b; font-size: 12px; line-height: 1.5; }
 .palette { display: flex; flex-wrap: wrap; gap: 6px; }

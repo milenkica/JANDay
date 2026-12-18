@@ -1,6 +1,6 @@
 export type Week = 'blue' | 'red'
 export type BlockKind = 'work' | 'workout' | 'walk' | 'lunch' | 'coffee'
-export type ScheduleKind = BlockKind | 'custom'
+export type ScheduleKind = 'workout' | 'cardio' | 'general'
 
 export interface Preset { name: string; duration: number }
 export interface CustomPreset extends Preset { id: string; kind: ScheduleKind }
@@ -30,6 +30,13 @@ export const workTargetMs = 8 * 60 * 60 * 1000
 export const dayStart = 8 * 60
 export const dayEnd = 20 * 60
 export const meetingStart = 11 * 60 + 30
+
+export function scheduleKind(name: string, previous?: string): ScheduleKind {
+  const normalized = name.trim().toLowerCase()
+  if (previous === 'workout' || normalized === 'workout' || normalized === 'core workout') return 'workout'
+  if (previous === 'cardio' || previous === 'walk' || normalized === 'walk' || normalized === 'walking') return 'cardio'
+  return 'general'
+}
 
 function newTemplate(): Template {
   return {

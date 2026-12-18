@@ -1,5 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import type { AppState, ClockSample } from './domain'
+import { scheduleKind } from './domain'
 
 interface DayDataPlugin {
   load(): Promise<{ state?: string }>
@@ -47,7 +48,18 @@ export async function loadState(): Promise<AppState | null> {
   const parsed = JSON.parse(value) as AppState
   if (parsed.version !== 1) throw new Error('This data was created by an unsupported version of JANDay')
   parsed.meetingName ??= 'Team meeting'
-  for (const template of Object.values(parsed.templates)) template.customPresets ??= []
+  let changed = false
+  for (const template of Object.values(parsed.templates)) {
+    template.customPresets ??= []
+    for (const item of [...template.customPresets, ...template.blocks]) {
+      const kind = scheduleKind(item.name, item.kind)
+      if (item.kind !== kind) {
+        item.kind = kind
+        changed = true
+      }
+    }
+  }
+  if (changed) await saveState(parsed)
   return parsed
 }
 
