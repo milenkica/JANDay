@@ -4,6 +4,7 @@ import type { AppState, Block, BlockKind, ClockSample, Preset, ScheduleKind, Wee
 import { bottle, heroArt, icon } from './icons'
 import { clearState, clock, exportState, isNative, loadState, readNativeBackup, requestPersistentStorage, saveState } from './storage'
 import { maxBackupBytes, parseBackup } from './backup'
+import { markTestIds, testableMarkup } from './testIds'
 
 const root = document.querySelector<HTMLDivElement>('#app')!
 let state: AppState = initialState()
@@ -50,6 +51,7 @@ function openDurationPicker(trigger: HTMLButtonElement): void {
   const choices = [15, 30, 45, 60, 90, 120, 150, 180, 210, 240, 270, 300].filter(value => value <= max)
   const dialog = document.createElement('dialog')
   dialog.className = 'duration-dialog'
+  dialog.setAttribute('data-testid', 'duration-dialog')
   dialog.setAttribute('aria-labelledby', 'duration-title')
   dialog.innerHTML = `<h2 id="duration-title">Choose duration</h2>
     <div class="duration-options">${choices.map(value => `<button type="button" data-minutes="${value}" aria-pressed="${value === current}">${durationLabel(value)}</button>`).join('')}</div>
@@ -57,6 +59,7 @@ function openDurationPicker(trigger: HTMLButtonElement): void {
       <button type="button" class="outline-button" data-custom-duration>Use custom</button></div>
     <p class="duration-error" role="status"></p>
     <button type="button" class="outline-button" data-close-duration>Cancel</button>`
+  markTestIds(dialog, 'duration-dialog')
   layout.append(dialog)
   const apply = (minutes: number) => {
     input.value = String(minutes)
@@ -191,7 +194,7 @@ function nextActivity(): string {
   const entries = currentTemplate().blocks.map(block => ({ name: block.name, start: block.start }))
   if (isWorkday(date)) entries.push({ name: state.meetingName, start: meetingStart })
   const next = entries.filter(item => item.start > minute).sort((a, b) => a.start - b.start)[0]
-  return next ? `<span class="next-label">Next up</span><strong>${escape(next.name)}</strong><time>${timeLabel(next.start)}</time>` : ''
+  return next ? testableMarkup(`<span class="next-label">Next up</span><strong>${escape(next.name)}</strong><time>${timeLabel(next.start)}</time>`, 'schedule-next') : ''
 }
 
 function schedule(): string {
@@ -212,7 +215,7 @@ function schedule(): string {
   const meeting = isWorkday(date) ? `<button class="schedule-block meeting ${selectedMeeting && editing ? 'selected' : ''}" style="top:${percent(meetingStart)};height:${height(state.meetingMinutes)}" data-action="meeting" ${editing ? '' : 'disabled'}>
     ${icon('people', 15)}<strong>${escape(state.meetingName)}</strong><span>11:30</span>
   </button>` : ''
-  return `<section class="card schedule-card ${editing ? 'is-editing' : ''}" aria-labelledby="schedule-title">
+  return testableMarkup(`<section class="card schedule-card ${editing ? 'is-editing' : ''}" aria-labelledby="schedule-title">
     <div class="card-heading">
       <span class="heading-icon schedule-icon">${icon('calendar')}</span>
       <div class="heading-copy"><h2 id="schedule-title">Day schedule</h2><p>08:00 – 20:00</p></div>
@@ -224,7 +227,7 @@ function schedule(): string {
       ${slots}<div class="timeline-end"><span class="time-label">20:00</span></div>
       ${blocks}${meeting}
     </div></div>
-  </section>`
+  </section>`, 'schedule')
 }
 
 function waterCard(): string {
@@ -292,7 +295,7 @@ function settings(): string {
         ${durationField()}
         <button class="primary-button" type="submit">${icon('plus', 16)} Add block</button>
       </form>
-      <div id="custom-presets">${customPresetList()}</div>
+      <div id="custom-presets">${testableMarkup(customPresetList(), 'settings-presets')}</div>
     </section>
     <section class="card settings-card">
       <div class="card-heading"><span class="heading-icon timer-icon">${icon('clock')}</span><div class="heading-copy"><h2>Movement reminders</h2><p>Reminders within scheduled Work blocks</p></div></div>
@@ -345,9 +348,9 @@ async function importBackup(text: string): Promise<void> {
 function render(): void {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', currentWeek() === 'red' ? '#1a121a' : '#101722')
   const scrollTop = document.querySelector<HTMLElement>('.timeline-scroll')?.scrollTop ?? 0
-  root.innerHTML = shell(page === 'home'
+  root.innerHTML = testableMarkup(shell(page === 'home'
     ? `${hero()}<div class="section-title"><h2>Daily overview</h2><span>Today</span></div><div class="dashboard-grid">${schedule()}<div class="side-cards">${waterCard()}${timerCard()}</div></div>`
-    : settings())
+    : settings()), 'app')
   const timeline = document.querySelector<HTMLElement>('.timeline-scroll')
   if (timeline) timeline.scrollTop = scrollTop
 }
@@ -661,7 +664,7 @@ root.addEventListener('change', event => {
   if (target.id === 'settings-week' && (target.value === 'blue' || target.value === 'red')) {
     settingsWeek = target.value
     const list = document.getElementById('custom-presets')
-    if (list) list.innerHTML = customPresetList()
+    if (list) list.innerHTML = testableMarkup(customPresetList(), 'settings-presets')
   }
 })
 
@@ -749,7 +752,7 @@ async function initialize(): Promise<void> {
       })
     }, 15000)
   } catch {
-    root.innerHTML = '<main class="startup-error"><h1>Local data unavailable</h1><p>JANDay could not open its local storage. Existing data has not been replaced.</p><button class="primary-button" onclick="location.reload()">Try again</button></main>'
+    root.innerHTML = testableMarkup('<main class="startup-error"><h1>Local data unavailable</h1><p>JANDay could not open its local storage. Existing data has not been replaced.</p><button class="primary-button" onclick="location.reload()">Try again</button></main>', 'app')
   }
 }
 

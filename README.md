@@ -18,6 +18,10 @@ npm run dev
 
 Build the static web app with `npm run build`. GitHub Pages deployment runs from pushes to `main` through `.github/workflows/deploy.yml`; set the repository's Pages source to **GitHub Actions** in its settings.
 
+## UI test IDs
+
+Rendered elements include `data-testid` attributes. Controls use IDs such as `nav-settings`, `schedule-slot-480`, `template-block-work`, and `duration-option-30`. Scheduled blocks and custom templates include their stored IDs. Other elements receive scoped IDs based on their position in the UI.
+
 ## Android development
 
 Install Android Studio with a compatible JDK and Android SDK, then open the native project with:
