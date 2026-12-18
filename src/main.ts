@@ -116,13 +116,13 @@ function editPanel(): string {
     ...template.customPresets,
   ]
   return `<div class="edit-panel">
-    <p class="edit-hint">Choose a block, then tap a time slot. Tap a scheduled block to move or remove it. Tap the meeting to edit its details.</p>
-    <div class="palette">${palette.map(item => `<button class="palette-item ${selectedPreset === item.id && !block ? 'chosen' : ''}" data-action="choose" data-id="${escape(item.id)}">${icon('general', 16)}${escape(item.name)}</button>`).join('')}</div>
-    ${preset ? `<form id="${selectedMeeting ? 'meeting-form' : 'block-form'}" class="block-form">
-      <label>Name <input name="name" maxlength="40" required value="${escape(preset.name)}"></label>
-      <label>Minutes <input name="duration" type="number" min="5" max="720" step="5" required value="${preset.duration}"></label>
+    <p class="edit-hint">${block ? 'Tap a time slot to move this block, or tap the template area to return it.' : 'Choose a block, then tap a time slot. Tap a scheduled block to move it or return it to the templates.'} Tap the meeting to edit its details.</p>
+    <div class="palette ${block ? 'return-target' : ''}" ${block ? 'data-action="return-block"' : ''}>${palette.map(item => `<button class="palette-item ${selectedPreset === item.id && !block ? 'chosen' : ''}" data-action="choose" data-id="${escape(item.id)}">${icon('general', 16)}${escape(item.name)}</button>`).join('')}</div>
+    <form id="${selectedMeeting ? 'meeting-form' : 'block-form'}" class="block-form ${preset ? '' : 'is-placeholder'}" ${preset ? '' : 'inert aria-hidden="true"'}>
+      <label>Name <input name="name" maxlength="40" required value="${escape(preset?.name ?? '')}"></label>
+      <label>Minutes <input name="duration" type="number" min="5" max="720" step="5" required value="${preset?.duration ?? ''}"></label>
       <button class="small-button" type="submit">Save details</button>
-    </form>` : ''}
+    </form>
   </div>`
 }
 
@@ -153,15 +153,15 @@ function schedule(): string {
   const meeting = isWorkday(date) ? `<button class="schedule-block meeting ${selectedMeeting && editing ? 'selected' : ''}" style="top:${percent(meetingStart)};height:${height(state.meetingMinutes)}" data-action="meeting" ${editing ? '' : 'disabled'}>
     ${icon('people', 15)}<strong>${escape(state.meetingName)}</strong><span>11:30</span>
   </button>` : ''
-  return `<section class="card schedule-card" aria-labelledby="schedule-title">
+  return `<section class="card schedule-card ${editing ? 'is-editing' : ''}" aria-labelledby="schedule-title">
     <div class="card-heading">
       <span class="heading-icon schedule-icon">${icon('calendar')}</span>
       <div class="heading-copy"><h2 id="schedule-title">Day schedule</h2><p>08:00 – 20:00</p></div>
       <button class="outline-button" data-action="edit">${icon(editing ? 'check' : 'edit', 16)}${editing ? 'Done' : 'Edit'}</button>
     </div>
-    ${editPanel()}
+    <div class="edit-panel-host">${editPanel()}</div>
     <div class="next-up" id="next-up">${nextActivity()}</div>
-    <div class="timeline-scroll"><div class="timeline">
+    <div class="timeline-scroll" tabindex="-1"><div class="timeline">
       ${slots}<div class="timeline-end"><span class="time-label">20:00</span></div>
       ${blocks}${meeting}
     </div></div>
@@ -293,6 +293,44 @@ function render(): void {
   if (timeline) timeline.scrollTop = scrollTop
 }
 
+function renderSchedule(preserveViewport = true): void {
+  const card = document.querySelector<HTMLElement>('.schedule-card')
+  const scroller = card?.querySelector<HTMLElement>('.timeline-scroll')
+  if (!card || !scroller) { render(); return }
+
+  const fragment = document.createElement('template')
+  fragment.innerHTML = schedule()
+  const nextCard = fragment.content.querySelector<HTMLElement>('.schedule-card')!
+  card.classList.toggle('is-editing', editing)
+  const nextScroller = nextCard.querySelector<HTMLElement>('.timeline-scroll')!
+  const scrollTop = scroller.scrollTop
+  const bounds = scroller.getBoundingClientRect()
+  const timelineVisible = bounds.bottom > 0 && bounds.top < window.innerHeight
+  const focused = document.activeElement instanceof HTMLElement && scroller.contains(document.activeElement)
+    ? { action: document.activeElement.dataset.action, id: document.activeElement.dataset.id, start: document.activeElement.dataset.start }
+    : null
+
+  for (const selector of ['.card-heading button', '.edit-panel-host', '.next-up']) {
+    const current = card.querySelector<HTMLElement>(selector)!
+    const next = nextCard.querySelector<HTMLElement>(selector)!
+    if (selector === '.card-heading button') current.replaceWith(next)
+    else if (current.innerHTML !== next.innerHTML) current.innerHTML = next.innerHTML
+  }
+  const timeline = scroller.querySelector<HTMLElement>('.timeline')!
+  timeline.replaceChildren(...Array.from(nextScroller.querySelector<HTMLElement>('.timeline')!.childNodes))
+  scroller.scrollTop = scrollTop
+
+  if (focused) {
+    const replacement = Array.from(scroller.querySelectorAll<HTMLElement>('[data-action]')).find(node =>
+      node.dataset.action === focused.action && node.dataset.id === focused.id && node.dataset.start === focused.start)
+    ;(replacement ?? scroller).focus({ preventScroll: true })
+  }
+  if (preserveViewport && timelineVisible) {
+    const delta = scroller.getBoundingClientRect().top - bounds.top
+    if (delta) window.scrollBy(0, delta)
+  }
+}
+
 function updateTimerDisplay(): void {
   const { total, remaining, progress } = timerValues()
   const set = (id: string, value: string) => { const node = document.getElementById(id); if (node) node.textContent = value }
@@ -332,6 +370,26 @@ function selectSlot(start: number): void {
   persist()
 }
 
+function returnSelectedBlock(): void {
+  const template = currentTemplate()
+  const block = template.blocks.find(item => item.id === selectedBlock)
+  if (!block) return
+  const exists = kinds.some(kind => {
+    const preset = template.presets[kind]
+    return preset.name === block.name && preset.duration === block.duration && scheduleKind(preset.name, kind) === block.kind
+  }) || template.customPresets.some(preset =>
+    preset.name === block.name && preset.duration === block.duration && preset.kind === block.kind)
+  if (!exists) template.customPresets.push({
+    id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+    name: block.name, duration: block.duration, kind: block.kind,
+  })
+  template.blocks = template.blocks.filter(item => item.id !== block.id)
+  selectedBlock = selectedPreset = null
+  selectedMeeting = false
+  notice = ''
+  persist()
+}
+
 async function handleAction(action: string, element: HTMLElement): Promise<void> {
   if (action === 'home' || action === 'settings') {
     page = action
@@ -348,6 +406,11 @@ async function handleAction(action: string, element: HTMLElement): Promise<void>
     selectedMeeting = false
     notice = ''
   } else if (action === 'choose') {
+    if (selectedBlock) {
+      returnSelectedBlock()
+      renderSchedule()
+      return
+    }
     selectedPreset = element.dataset.id ?? null
     selectedBlock = null
     selectedMeeting = false
@@ -355,9 +418,7 @@ async function handleAction(action: string, element: HTMLElement): Promise<void>
   } else if (action === 'block' && editing) {
     const id = element.dataset.id!
     if (selectedBlock === id) {
-      currentTemplate().blocks = currentTemplate().blocks.filter(block => block.id !== id)
       selectedBlock = null
-      persist()
     } else {
       selectedBlock = id
     }
@@ -369,6 +430,8 @@ async function handleAction(action: string, element: HTMLElement): Promise<void>
     selectedBlock = null
     selectedPreset = null
     notice = ''
+  } else if (action === 'return-block' && editing) {
+    returnSelectedBlock()
   } else if (action === 'remove-preset') {
     const template = state.templates[settingsWeek]
     template.customPresets = template.customPresets.filter(item => item.id !== element.dataset.id)
@@ -411,7 +474,8 @@ async function handleAction(action: string, element: HTMLElement): Promise<void>
     }
     return
   }
-  render()
+  if (['edit', 'choose', 'block', 'meeting', 'slot', 'return-block'].includes(action)) renderSchedule(action !== 'edit')
+  else render()
 }
 
 function queueAction(task: () => Promise<void>): void {
@@ -468,7 +532,7 @@ root.addEventListener('submit', event => {
       if (typed) typed.kind = scheduleKind(name, typed.kind)
       notice = ''
       persist()
-      render()
+      renderSchedule()
     }
   } else if (form.id === 'meeting-form') {
     const meeting = Number(data.get('duration'))
@@ -481,7 +545,7 @@ root.addEventListener('submit', event => {
     selectedMeeting = false
     notice = ''
     persist()
-    render()
+    renderSchedule()
   } else if (form.id === 'create-block-form') {
     const name = String(data.get('name') ?? '').trim()
     const duration = Number(data.get('duration'))

@@ -274,10 +274,12 @@ body:has(.layout[data-theme="red"]) { background: #1a121a; }
 .schedule-card > .card-heading { padding: 19px 20px 17px; border-bottom: 1px solid var(--line); }
 .next-up { display: flex; align-items: center; gap: 9px; margin: 12px 18px 5px; padding: 9px 11px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-deep); font-size: 12px; }
 .next-up:empty { display: none; }
+.is-editing .next-up { height: 36px; overflow: hidden; }
+.is-editing .next-up:empty { display: flex; visibility: hidden; }
 .next-label { font-size: 10px; font-weight: 750; text-transform: uppercase; letter-spacing: .06em; }
 .next-up strong { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .next-up time { font-weight: 700; font-variant-numeric: tabular-nums; }
-.timeline-scroll { max-height: 538px; overflow: auto; padding: 12px 18px 18px 14px; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.timeline-scroll { max-height: 538px; overflow: auto; overflow-anchor: none; padding: 12px 18px 18px 14px; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
 .timeline { position: relative; height: 720px; margin: 0 0 8px 0; }
 .time-slot { position: absolute; left: 0; right: 0; height: 4.1666667%; }
 .time-slot::after {
@@ -336,6 +338,7 @@ body:has(.layout[data-theme="red"]) { background: #1a121a; }
 .edit-panel { padding: 14px 18px; border-bottom: 1px solid var(--line); background: var(--surface); }
 .edit-hint { margin: 0 0 10px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .palette { display: flex; flex-wrap: wrap; gap: 6px; }
+.palette.return-target { outline: 1px dashed var(--accent); outline-offset: 4px; }
 .palette-item {
   display: inline-flex;
   min-height: 33px;
@@ -351,6 +354,7 @@ body:has(.layout[data-theme="red"]) { background: #1a121a; }
 }
 .palette-item.chosen { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-deep); }
 .block-form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-top: 12px; }
+.block-form.is-placeholder { visibility: hidden; }
 .block-form label, .settings-form label { display: flex; flex-direction: column; gap: 5px; color: var(--text); font-size: 12px; font-weight: 700; }
 input, select {
   min-width: 0;
