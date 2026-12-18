@@ -14,6 +14,8 @@ let editing = false
 let selectedPreset: string | null = null
 let selectedBlock: string | null = null
 let lastBlockTap: { id: string; at: number } | null = null
+let blockPointer: { id: string; pointerId: number; x: number; y: number } | null = null
+let suppressClickUntil = 0
 let selectedMeeting = false
 let settingsWeek: Week = weekFor(new Date())
 let notice = ''
@@ -117,7 +119,7 @@ function editPanel(): string {
     ...template.customPresets,
   ]
   return `<div class="edit-panel">
-    <p class="edit-hint">Add by tapping a template block, then a time slot. Move by tapping a scheduled block, then a time slot. Remove by double-tapping a scheduled block. Tap the meeting to edit its details.</p>
+    <p class="edit-hint">Add: tap a template block, then a time slot. Move: tap a scheduled block, then a time slot. Remove: double-tap a scheduled block, or tap it and then the top section. Tap the meeting to edit its details.</p>
     <div class="palette ${block ? 'return-target' : ''}" ${block ? 'data-action="return-block"' : ''}>${palette.map(item => `<button class="palette-item ${selectedPreset === item.id && !block ? 'chosen' : ''}" data-action="choose" data-id="${escape(item.id)}">${icon('general', 16)}${escape(item.name)}</button>`).join('')}</div>
     <form id="${selectedMeeting ? 'meeting-form' : 'block-form'}" class="block-form ${preset ? '' : 'is-placeholder'}" ${preset ? '' : 'inert aria-hidden="true"'}>
       <label>Name <input name="name" maxlength="40" required value="${escape(preset?.name ?? '')}"></label>
@@ -458,14 +460,7 @@ async function handleAction(action: string, element: HTMLElement): Promise<void>
     notice = ''
   } else if (action === 'block' && editing) {
     const id = element.dataset.id!
-    const at = performance.now()
-    if (selectedBlock === id && lastBlockTap?.id === id && at - lastBlockTap.at <= 350) {
-      returnSelectedBlock()
-      lastBlockTap = null
-    } else {
-      selectedBlock = id
-      lastBlockTap = { id, at }
-    }
+    selectedBlock = id
     selectedPreset = null
     selectedMeeting = false
     notice = ''
@@ -526,9 +521,57 @@ function queueAction(task: () => Promise<void>): void {
   actionQueue = actionQueue.then(task).catch(() => { tell('The action could not be completed. Please try again.') })
 }
 
+root.addEventListener('pointerdown', event => {
+  suppressClickUntil = 0
+  const block = (event.target as Element).closest<HTMLElement>('[data-action="block"]')
+  blockPointer = editing && block?.dataset.id && event.isPrimary
+    ? { id: block.dataset.id, pointerId: event.pointerId, x: event.clientX, y: event.clientY }
+    : null
+  if (!blockPointer) lastBlockTap = null
+})
+
+root.addEventListener('pointercancel', () => {
+  blockPointer = null
+  lastBlockTap = null
+})
+
+root.addEventListener('pointerup', event => {
+  const pointer = blockPointer
+  blockPointer = null
+  if (!pointer || pointer.pointerId !== event.pointerId || Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 12) {
+    lastBlockTap = null
+    return
+  }
+  const at = performance.now()
+  if (lastBlockTap?.id === pointer.id && at - lastBlockTap.at <= 500) {
+    lastBlockTap = null
+    suppressClickUntil = at + 500
+    queueAction(async () => {
+      if (!editing || !currentTemplate().blocks.some(block => block.id === pointer.id)) return
+      selectedBlock = pointer.id
+      returnSelectedBlock()
+      renderSchedule()
+    })
+  } else {
+    lastBlockTap = { id: pointer.id, at }
+  }
+})
+
 root.addEventListener('click', event => {
   if (replacing) return
-  const element = (event.target as Element).closest<HTMLElement>('[data-action]')
+  if (suppressClickUntil > performance.now() && event.detail !== 0) {
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    suppressClickUntil = 0
+    return
+  }
+  const target = event.target as Element
+  if (editing && selectedBlock && target.closest('.edit-panel') && !target.closest('form')) {
+    event.preventDefault()
+    queueAction(async () => { returnSelectedBlock(); renderSchedule() })
+    return
+  }
+  const element = target.closest<HTMLElement>('[data-action]')
   if (!element) return
   event.preventDefault()
   if (element.dataset.action === 'import' && !isNative()) {
