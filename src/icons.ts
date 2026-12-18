@@ -32,10 +32,10 @@ export function bottle(filled: boolean): string {
 }
 
 export const heroArt = `<svg class="hero-art" viewBox="0 0 360 200" fill="none" aria-hidden="true" preserveAspectRatio="xMidYMid meet">
-  <defs><radialGradient id="sunGlow"><stop stop-color="#fff5c6"/><stop offset="1" stop-color="#ffc96c"/></radialGradient></defs>
+  <defs><radialGradient id="sunGlow"><stop stop-color="var(--sun-core)"/><stop offset="1" stop-color="var(--sun-edge)"/></radialGradient></defs>
   <g stroke="white" stroke-opacity=".19"><circle cx="229" cy="104" r="48"/><circle cx="229" cy="104" r="66"/><circle cx="229" cy="104" r="84"/><circle cx="229" cy="104" r="102"/><circle cx="229" cy="104" r="120"/><circle cx="229" cy="104" r="138"/><circle cx="229" cy="104" r="156"/></g>
-  <circle cx="229" cy="104" r="34" fill="url(#sunGlow)"/><circle cx="220" cy="94" r="12" fill="#fff4c0" fill-opacity=".35"/>
-  <g stroke="#ffe5a0" stroke-width="3" stroke-linecap="round"><path d="M229 60v-8m0 104v-8m44-44h8m-104 0h8m75-31 6-6m-74 74 6-6m62 0 6 6m-74-74 6 6"/></g>
-  <g fill="#fff1b8"><path d="m114 42 2.5 6.5L123 51l-6.5 2.5L114 60l-2.5-6.5L105 51l6.5-2.5z"/><path d="m319 133 1.8 4.2 4.2 1.8-4.2 1.8-1.8 4.2-1.8-4.2-4.2-1.8 4.2-1.8z"/></g>
+  <circle cx="229" cy="104" r="34" fill="url(#sunGlow)"/><circle cx="220" cy="94" r="12" fill="var(--sun-core)" fill-opacity=".35"/>
+  <g stroke="var(--sun-core)" stroke-width="3" stroke-linecap="round"><path d="M229 60v-8m0 104v-8m44-44h8m-104 0h8m75-31 6-6m-74 74 6-6m62 0 6 6m-74-74 6 6"/></g>
+  <g fill="var(--sun-core)"><path d="m114 42 2.5 6.5L123 51l-6.5 2.5L114 60l-2.5-6.5L105 51l6.5-2.5z"/><path d="m319 133 1.8 4.2 4.2 1.8-4.2 1.8-1.8 4.2-1.8-4.2-4.2-1.8 4.2-1.8z"/></g>
   <circle cx="145" cy="145" r="3" fill="white" fill-opacity=".7"/><circle cx="297" cy="35" r="3" fill="white" fill-opacity=".6"/>
 </svg>`

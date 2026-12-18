@@ -1,8 +1,9 @@
 import './style.css'
-import { dateKey, dayEnd, dayStart, fits, formatDuration, getDay, initialState, isWorkoutDay, isWorkday, kinds, meetingStart, scheduleKind, timeLabel, timerElapsed, weekFor, workTargetMs } from './domain'
+import { dateKey, dayEnd, dayStart, fits, formatDuration, getDay, initialState, isWorkday, kinds, meetingStart, scheduleKind, timeLabel, timerElapsed, weekFor, workTargetMs } from './domain'
 import type { AppState, Block, BlockKind, ClockSample, Preset, ScheduleKind, Week } from './domain'
 import { bottle, heroArt, icon } from './icons'
-import { clock, exportState, loadState, requestPersistentStorage, saveState } from './storage'
+import { clearState, clock, exportState, isNative, loadState, readNativeBackup, requestPersistentStorage, saveState } from './storage'
+import { maxBackupBytes, parseBackup } from './backup'
 
 const root = document.querySelector<HTMLDivElement>('#app')!
 let state: AppState = initialState()
@@ -18,6 +19,7 @@ let notice = ''
 let saveQueue: Promise<void> = Promise.resolve()
 let actionQueue: Promise<void> = Promise.resolve()
 let lastDate = dateKey(new Date())
+let replacing = false
 
 function escape(value: string): string {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;')
@@ -210,20 +212,6 @@ function timerCard(): string {
   </section>`
 }
 
-function habitsCard(): string {
-  const day = getDay(state, dateKey(today()))
-  const habit = (kind: 'walk' | 'workout', title: string, subtitle: string, done: boolean) =>
-    `<button class="habit-row ${done ? 'done' : ''}" data-action="habit" data-kind="${kind}" aria-pressed="${done}">
-      <span class="habit-icon">${icon(kind, 19)}</span><span class="habit-copy"><strong>${title}</strong><small>${subtitle}</small></span><span class="habit-check">${done ? icon('check', 16) : ''}</span>
-    </button>`
-  return `<section class="card habits-card" aria-labelledby="habits-title">
-    <div class="card-heading"><span class="heading-icon habits-icon">${icon('habits')}</span>
-      <div class="heading-copy"><h2 id="habits-title">Daily habits</h2><p>Mark as completed</p></div></div>
-    <div class="habit-list">${habit('walk', 'Walking', '20 minutes', day.walk)}
-    ${isWorkoutDay(today()) ? habit('workout', 'Core workout', 'Monday, Wednesday, Friday', day.workout) : ''}</div>
-  </section>`
-}
-
 function customPresetList(): string {
   const presets = state.templates[settingsWeek].customPresets
   return presets.length ? `<div class="custom-list">${presets.map(item => `<div class="custom-row">
@@ -256,15 +244,50 @@ function settings(): string {
       <p class="settings-note">Reminder delivery will be available with the Android alarm integration.</p>
     </section>
     <section class="card settings-card"><div class="card-heading"><span class="heading-icon habits-icon">${icon('download')}</span>
-      <div class="heading-copy"><h2>Export data</h2><p>Save a local JSON copy of your workspace.</p></div></div>
-      <button class="outline-button" data-action="export">${icon('download', 16)} Export JSON</button>
+      <div class="heading-copy"><h2>Local data</h2><p>Export, restore, or clear this device's workspace.</p></div></div>
+      <div class="data-actions">
+        <button class="outline-button" data-action="export">${icon('download', 16)} Export JSON</button>
+        <button class="outline-button" data-action="import">Import JSON</button>
+        <button class="outline-button" data-action="reset">Reset data</button>
+      </div>
+      <input id="backup-file" type="file" accept=".json,application/json" hidden>
     </section>`
 }
 
+async function replaceLocalData(next: AppState | null): Promise<void> {
+  replacing = true
+  try {
+    await saveQueue
+    if (next) await saveState(next)
+    else await clearState()
+    state = next ?? initialState()
+    editing = false
+    selectedBlock = selectedPreset = null
+    selectedMeeting = false
+    settingsWeek = currentWeek()
+    notice = next ? 'Backup imported. Any restored stopwatch is paused.' : 'Local data cleared.'
+    render()
+  } finally {
+    replacing = false
+  }
+}
+
+async function importBackup(text: string): Promise<void> {
+  let next: AppState
+  try { next = parseBackup(text) } catch {
+    tell('This file is not a valid JANDay backup. No data was changed.')
+    return
+  }
+  if (window.confirm('Import this backup? It will replace all local data. Any running stopwatch in the backup will be paused.')) {
+    await replaceLocalData(next)
+  }
+}
+
 function render(): void {
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', currentWeek() === 'red' ? '#1a121a' : '#101722')
   const scrollTop = document.querySelector<HTMLElement>('.timeline-scroll')?.scrollTop ?? 0
   root.innerHTML = shell(page === 'home'
-    ? `${hero()}<div class="section-title"><h2>Daily overview</h2><span>Today</span></div><div class="dashboard-grid">${schedule()}<div class="side-cards">${waterCard()}${timerCard()}${habitsCard()}</div></div>`
+    ? `${hero()}<div class="section-title"><h2>Daily overview</h2><span>Today</span></div><div class="dashboard-grid">${schedule()}<div class="side-cards">${waterCard()}${timerCard()}</div></div>`
     : settings())
   const timeline = document.querySelector<HTMLElement>('.timeline-scroll')
   if (timeline) timeline.scrollTop = scrollTop
@@ -358,11 +381,6 @@ async function handleAction(action: string, element: HTMLElement): Promise<void>
     const index = Number(element.dataset.index)
     day.water = index < day.water ? index : index + 1
     persist()
-  } else if (action === 'habit') {
-    const day = getDay(state, dateKey(today()))
-    const kind = element.dataset.kind as 'walk' | 'workout'
-    day[kind] = !day[kind]
-    persist()
   } else if (['start', 'pause', 'resume', 'finish'].includes(action)) {
     const stamp = await refreshClock()
     if (action === 'start' && !state.timer) {
@@ -381,6 +399,17 @@ async function handleAction(action: string, element: HTMLElement): Promise<void>
     const saved = await exportState(state)
     tell(saved ? 'JSON export saved.' : 'Export cancelled.')
     return
+  } else if (action === 'import') {
+    if (isNative()) {
+      const backup = await readNativeBackup()
+      if (backup !== undefined) await importBackup(backup)
+    }
+    return
+  } else if (action === 'reset') {
+    if (window.confirm('Clear all local JANDay data on this device? This cannot be undone.')) {
+      await replaceLocalData(null)
+    }
+    return
   }
   render()
 }
@@ -390,13 +419,27 @@ function queueAction(task: () => Promise<void>): void {
 }
 
 root.addEventListener('click', event => {
+  if (replacing) return
   const element = (event.target as Element).closest<HTMLElement>('[data-action]')
   if (!element) return
   event.preventDefault()
+  if (element.dataset.action === 'import' && !isNative()) {
+    document.querySelector<HTMLInputElement>('#backup-file')?.click()
+    return
+  }
   queueAction(() => handleAction(element.dataset.action!, element))
 })
 
 root.addEventListener('change', event => {
+  if (replacing) return
+  if (event.target instanceof HTMLInputElement && event.target.id === 'backup-file') {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    if (file.size > maxBackupBytes) return tell('Backup exceeds the 5 MB limit.')
+    queueAction(async () => importBackup(await file.text()))
+    return
+  }
   const target = event.target as HTMLSelectElement
   if (target.id === 'settings-week' && (target.value === 'blue' || target.value === 'red')) {
     settingsWeek = target.value
@@ -406,6 +449,7 @@ root.addEventListener('change', event => {
 })
 
 root.addEventListener('submit', event => {
+  if (replacing) { event.preventDefault(); return }
   const form = event.target as HTMLFormElement
   event.preventDefault()
   const data = new FormData(form)
@@ -478,7 +522,7 @@ async function initialize(): Promise<void> {
       updateTimerDisplay()
     }, 1000)
     setInterval(() => {
-      if (!state.timer?.anchor) return
+      if (replacing || !state.timer?.anchor) return
       queueAction(async () => {
         if (!state.timer?.anchor) return
         const stamp = await refreshClock()

@@ -4,7 +4,7 @@
 
 JANDay is a lightweight personal daily routine and productivity tracker for Android. It combines daily routines, habit tracking, water and core workout tracking, walking and movement reminders, work duration tracking, scheduled alarms, and a home-screen widget. The web interface is also hosted on GitHub Pages. There are no registrations, subscriptions, or cloud accounts. Personal routine data stays local, and essential Android functionality must work offline.
 
-The product should be colorful, clean, modern, easy to use, and built around large touch-friendly controls with minimal unnecessary navigation. Blue and red are alternating weekly themes.
+The product should be clean, modern, easy to use, and built around large touch-friendly controls with minimal unnecessary navigation. Blue and red are alternating weekly themes with dark backgrounds and distinctive blue or red accents.
 
 ## Product goals
 
@@ -15,7 +15,7 @@ The product should be colorful, clean, modern, easy to use, and built around lar
 - Provide alarm-clock-style Android reminders with sound, vibration, snooze, and dismissal.
 - Offer a useful Android home-screen widget.
 - Keep personal information local and core Android functionality available offline.
-- Allow the user to export their personal JANDay data locally as JSON.
+- Allow the user to export and import personal JANDay data locally as JSON, and reset local data with confirmation. Import replaces local data after validation and confirmation. Restored stopwatches are paused.
 - Deploy the web interface to GitHub Pages without publishing personal data.
 
 ## Platforms and technology
@@ -119,7 +119,6 @@ Home should be the first user-facing surface and the primary daily overview. Pro
 - Current date and BLUE/RED week identity, with the corresponding accent theme.
 - The current day's schedule within the 08:00–20:00 framework, initially blank for user-created activity blocks, plus the recurring 11:30 meeting on workdays. Show one day at a time.
 - Water progress using the four 500 ml bottle indicators and one-tap additions toward the 2 litre daily goal.
-- Core workout and 20-minute walk completion status for the applicable day.
 - Work timer controls (start, pause, resume, finish) and live elapsed time, remaining time, and estimated finish when meaningful.
 - Make the next scheduled activity clear within the daily schedule.
 - Minimal navigation between Home and Settings, with Home primary.
@@ -128,9 +127,9 @@ Edit mode should show available activity blocks outside the schedule and the sch
 
 ## Dashboard MVP
 
-The Home dashboard and Settings now provide the daily schedule editor, time block creation, automatic week theme, water and habit tracking, work stopwatch, and local JSON export. Movement reminder settings have their own section. Android uses a Capacitor bridge to SQLite and the device's monotonic clock. Browser data uses IndexedDB and remains separate from Android data.
+The Home dashboard and Settings now provide the daily schedule editor, time block creation, automatic week theme, water tracking, work stopwatch, and local JSON export. Home does not display a Daily habits card. Movement reminder settings have their own section. Android uses a Capacitor bridge to SQLite and the device's monotonic clock. Browser data uses IndexedDB and remains separate from Android data.
 
-The MVP uses 30-minute placement slots. Editable starting durations are 60 minutes for Work and Lunch, 30 minutes for Core workout and Coffee, and 20 minutes for Walk. The meeting starts with an editable 30-minute duration. These are starting values for the interface and do not impose fixed activity times.
+The MVP uses 30-minute placement slots. Default blocks are Work (60 minutes), Core workout (30 minutes), and Walk (20 minutes). Coffee and Lunch can be created manually in Settings. The meeting starts with an editable 30-minute duration. These are starting values for the interface and do not impose fixed activity times.
 
 The work stopwatch uses monotonic time within a device boot. Across a reboot or browser reload, recovery uses the saved wall-clock checkpoint when the monotonic clock has changed. A backward clock change is clamped to zero elapsed time. A clock change while the device is off can make the recovered interval inaccurate.
 

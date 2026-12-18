@@ -5,6 +5,8 @@ import { scheduleKind } from './domain'
 interface DayDataPlugin {
   load(): Promise<{ state?: string }>
   save(options: { state: string }): Promise<void>
+  clear(): Promise<void>
+  importBackup(): Promise<{ state?: string }>
   clock(): Promise<ClockSample>
   export(options: { state: string }): Promise<{ saved: boolean }>
 }
@@ -92,6 +94,24 @@ export async function exportState(state: AppState): Promise<boolean> {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
   return true
 }
+
+export async function clearState(): Promise<void> {
+  if (native) return plugin.clear()
+  const db = await openDatabase()
+  await new Promise<void>((resolve, reject) => {
+    const transaction = db.transaction('state', 'readwrite')
+    transaction.objectStore('state').clear()
+    transaction.oncomplete = () => resolve()
+    transaction.onerror = () => reject(transaction.error)
+    transaction.onabort = () => reject(transaction.error)
+  })
+}
+
+export async function readNativeBackup(): Promise<string | undefined> {
+  return (await plugin.importBackup()).state
+}
+
+export function isNative(): boolean { return native }
 
 export function requestPersistentStorage(): void {
   if (!native && typeof navigator.storage?.persist === 'function') void navigator.storage.persist().catch(() => false)

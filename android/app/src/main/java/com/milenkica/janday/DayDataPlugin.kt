@@ -59,6 +59,51 @@ class DayDataPlugin : Plugin() {
     }
 
     @PluginMethod
+    fun clear(call: PluginCall) {
+        try {
+            database.writableDatabase.delete("day_state", null, null)
+            call.resolve()
+        } catch (error: Exception) {
+            call.reject("Could not clear local data", error)
+        }
+    }
+
+    @PluginMethod
+    fun importBackup(call: PluginCall) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+        startActivityForResult(call, intent, "importResult")
+    }
+
+    @ActivityCallback
+    fun importResult(call: PluginCall, result: ActivityResult) {
+        val uri = result.data?.data
+        if (result.resultCode != Activity.RESULT_OK || uri == null) {
+            call.resolve(JSObject())
+            return
+        }
+        try {
+            val input = context.contentResolver.openInputStream(uri) ?: throw IllegalStateException("Cannot open document")
+            val bytes = input.use { stream ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val count = stream.read(buffer)
+                    if (count < 0) break
+                    if (output.size() + count > 5 * 1024 * 1024) throw IllegalArgumentException("Backup is too large")
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            }
+            call.resolve(JSObject().put("state", String(bytes, Charsets.UTF_8)))
+        } catch (error: Exception) {
+            call.reject("Could not read backup", error)
+        }
+    }
+
+    @PluginMethod
     fun clock(call: PluginCall) {
         val boot = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
         call.resolve(JSObject()

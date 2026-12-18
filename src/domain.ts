@@ -1,5 +1,5 @@
 export type Week = 'blue' | 'red'
-export type BlockKind = 'work' | 'workout' | 'walk' | 'lunch' | 'coffee'
+export type BlockKind = 'work' | 'workout' | 'walk'
 export type ScheduleKind = 'workout' | 'cardio' | 'general'
 
 export interface Preset { name: string; duration: number }
@@ -25,7 +25,7 @@ export interface AppState {
   timer: Timer | null
 }
 
-export const kinds: BlockKind[] = ['work', 'workout', 'walk', 'lunch', 'coffee']
+export const kinds: BlockKind[] = ['work', 'workout', 'walk']
 export const workTargetMs = 8 * 60 * 60 * 1000
 export const dayStart = 8 * 60
 export const dayEnd = 20 * 60
@@ -46,8 +46,6 @@ function newTemplate(): Template {
       work: { name: 'Work', duration: 60 },
       workout: { name: 'Core workout', duration: 30 },
       walk: { name: 'Walk', duration: 20 },
-      lunch: { name: 'Lunch', duration: 60 },
-      coffee: { name: 'Coffee', duration: 30 },
     },
   }
 }
