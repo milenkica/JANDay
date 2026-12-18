@@ -39,8 +39,7 @@ svg { flex-shrink: 0; }
   --sun-edge: #6b9dff;
   --water-fill: #75a7ff;
   --bottle-empty: #233249;
-  display: grid;
-  grid-template-columns: 222px minmax(0, 1fr);
+  display: block;
   min-height: 100vh;
   background: var(--page);
   color: var(--text);
@@ -65,16 +64,6 @@ svg { flex-shrink: 0; }
   --bottle-empty: #382735;
 }
 body:has(.layout[data-theme="red"]) { background: #1a121a; }
-.sidebar {
-  position: sticky;
-  top: 0;
-  display: flex;
-  height: 100vh;
-  flex-direction: column;
-  padding: 27px 16px 20px;
-  background: var(--surface);
-  border-right: 1px solid var(--border);
-}
 .brand {
   display: flex;
   align-items: center;
@@ -107,17 +96,9 @@ body:has(.layout[data-theme="red"]) { background: #1a121a; }
   border-radius: 50%;
   background: var(--sun-core);
 }
-.brand-copy, .sidebar-footer span:last-child { display: flex; flex-direction: column; gap: 2px; }
+.brand-copy { display: flex; flex-direction: column; gap: 2px; }
 .brand-copy strong { font-size: 22px; font-weight: 750; letter-spacing: -1.3px; line-height: 1.1; }
-.brand-copy small, .sidebar-footer small { color: var(--muted); font-size: 11px; white-space: nowrap; }
-.nav-label {
-  margin: 48px 12px 12px;
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 750;
-  letter-spacing: .14em;
-}
-.navigation { display: flex; flex-direction: column; gap: 5px; }
+.brand-copy small { color: var(--muted); font-size: 11px; white-space: nowrap; }
 .nav-item {
   display: flex;
   align-items: center;
@@ -134,31 +115,12 @@ body:has(.layout[data-theme="red"]) { background: #1a121a; }
 }
 .nav-item:hover { background: var(--raised); }
 .nav-item.active { background: var(--accent-soft); color: var(--accent-deep); }
-.sidebar-footer {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: auto;
-  padding: 17px 5px 0;
-  border-top: 1px solid var(--border);
-}
-.sidebar-footer strong { font-size: 12px; font-weight: 700; }
-.device-icon {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 10px;
-  background: var(--raised);
-  color: var(--muted);
-}
 .workspace { min-width: 0; }
 .workspace-bar {
   display: flex;
   height: 64px;
   align-items: center;
-  justify-content: space-between;
+  gap: 12px;
   padding: 0 clamp(22px, 3.2vw, 52px);
   border-bottom: 1px solid var(--border);
   background: var(--surface);
@@ -166,6 +128,7 @@ body:has(.layout[data-theme="red"]) { background: #1a121a; }
   font-size: 14px;
   font-weight: 700;
 }
+.workspace-bar .local-status { margin-left: auto; }
 .local-status {
   display: inline-flex;
   align-items: center;
@@ -484,27 +447,23 @@ input, select {
 .startup-error { max-width: 500px; margin: 12vh auto; padding: 24px; }
 
 @media (max-width: 1050px) {
-  .layout { grid-template-columns: 180px minmax(0, 1fr); }
-  .sidebar { padding-right: 10px; padding-left: 10px; }
   .brand-copy small { font-size: 10px; }
   .dashboard-grid { grid-template-columns: minmax(0, 1.1fr) minmax(270px, .9fr); gap: 12px; }
   .water-card, .timer-card { padding: 15px; }
 }
 @media (max-width: 800px) {
-  .layout { display: block; }
-  .sidebar { position: static; height: auto; flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 20px; border-right: 0; border-bottom: 1px solid var(--border); }
+  .workspace-bar { height: 60px; padding: 0 20px; }
   .brand { padding: 0; }
   .brand-mark { width: 36px; height: 36px; border-radius: 12px; font-size: 22px; }
   .brand-copy strong { font-size: 19px; }
-  .brand-copy small, .nav-label, .sidebar-footer, .workspace-bar { display: none; }
-  .navigation { flex-direction: row; gap: 4px; }
+  .brand-copy small { display: none; }
   .nav-item { min-height: 38px; padding: 0 9px; gap: 6px; font-size: 12px; }
   .nav-item svg { width: 17px; height: 17px; }
   .content { padding-top: 18px; }
 }
 @media (max-width: 620px) {
   .content { padding-right: 15px; padding-left: 15px; }
-  .sidebar { padding-right: 15px; padding-left: 15px; }
+  .workspace-bar { padding-right: 15px; padding-left: 15px; }
   .hero { min-height: 150px; padding: 20px; border-radius: 17px; }
   .hero h1 { max-width: 260px; font-size: clamp(31px, 8vw, 42px); }
   .hero p { font-size: 12px; }

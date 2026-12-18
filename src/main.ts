@@ -134,20 +134,15 @@ function availablePreset(id: string): { preset: Preset; kind: ScheduleKind } | u
 
 function shell(content: string): string {
   return `<div class="layout" data-theme="${currentWeek()}">
-    <aside class="sidebar">
-      <a class="brand" href="#home" data-action="home" aria-label="JANDay home">
-        <span class="brand-mark"><span>J</span><i></i></span>
-        <span class="brand-copy"><strong>JANDay</strong><small>Personal workspace</small></span>
-      </a>
-      <div class="nav-label">WORKSPACE</div>
-      <nav class="navigation" aria-label="Main navigation">
-        <button class="nav-item ${page === 'home' ? 'active' : ''}" data-action="home" ${page === 'home' ? 'aria-current="page"' : ''}>${icon('home')}<span>Home</span></button>
-        <button class="nav-item ${page === 'settings' ? 'active' : ''}" data-action="settings" ${page === 'settings' ? 'aria-current="page"' : ''}>${icon('settings')}<span>Settings</span></button>
-      </nav>
-      <div class="sidebar-footer"><span class="device-icon">${icon('device', 19)}</span><span><strong>Local workspace</strong><small>Private to this device</small></span></div>
-    </aside>
     <div class="workspace">
-      <header class="workspace-bar"><span>${page === 'home' ? 'Home' : 'Settings'}</span><span class="local-status"><i></i> Local data</span></header>
+      <header class="workspace-bar">
+        <a class="brand" href="#home" data-action="home" aria-label="JANDay home" ${page === 'home' ? 'aria-current="page"' : ''}>
+          <span class="brand-mark"><span>J</span><i></i></span>
+          <span class="brand-copy"><strong>JANDay</strong><small>Personal workspace</small></span>
+        </a>
+        <span class="local-status"><i></i> Local data</span>
+        <button class="nav-item ${page === 'settings' ? 'active' : ''}" data-action="settings" ${page === 'settings' ? 'aria-current="page"' : ''}>${icon('settings')}<span>Settings</span></button>
+      </header>
       <main class="content">${content}<div id="notice" class="notice" role="status" ${notice ? '' : 'hidden'}>${escape(notice)}</div></main>
     </div>
   </div>`
@@ -183,7 +178,7 @@ function editPanel(): string {
     <form id="${selectedMeeting ? 'meeting-form' : 'block-form'}" class="block-form ${preset ? '' : 'is-placeholder'}" ${preset ? '' : 'inert aria-hidden="true"'}>
       <label>Name <input name="name" maxlength="40" required value="${escape(preset?.name ?? '')}"></label>
       ${durationField(preset?.duration, selectedMeeting ? 510 : 720)}
-      <button class="small-button" type="submit">Save details</button>
+      <button class="small-button" type="submit" data-testid="${selectedMeeting ? 'element-meeting-form-button-small-button' : 'element-block-form-button-small-button'}" aria-label="Save details" title="Save details">${icon('save', 18)}</button>
     </form>
   </div>`
 }
@@ -420,6 +415,10 @@ function renderSchedule(): void {
     const nextDurationTrigger = nextForm.querySelector<HTMLButtonElement>('[data-duration-picker]')!
     syncAttributes(durationTrigger, nextDurationTrigger)
     if (durationTrigger.textContent !== nextDurationTrigger.textContent) durationTrigger.textContent = nextDurationTrigger.textContent
+    const saveButton = form.querySelector<HTMLButtonElement>('button[type="submit"]')!
+    const nextSaveButton = nextForm.querySelector<HTMLButtonElement>('button[type="submit"]')!
+    syncAttributes(saveButton, nextSaveButton)
+    if (saveButton.innerHTML !== nextSaveButton.innerHTML) saveButton.innerHTML = nextSaveButton.innerHTML
   }
   const nextUp = card.querySelector<HTMLElement>('.next-up')!
   const nextUpContent = nextCard.querySelector<HTMLElement>('.next-up')!.innerHTML

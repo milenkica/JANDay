@@ -6,6 +6,7 @@ const paths: Record<string, string> = {
   water: '<path d="M12 3c-2 4-7 8.2-7 12a7 7 0 0 0 14 0c0-3.8-5-8-7-12z"/><path d="M8.5 15.5a3.5 3.5 0 0 0 3.5 3.5"/>',
   timer: '<circle cx="12" cy="13" r="8"/><path d="M9 2h6m-3 3V2m6 5 2-2m-8 4v4l3 2"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
+  save: '<path d="M4 3h13l4 4v14H3V3z"/><path d="M7 3v6h9V3M7 21v-8h10v8M13 5v2"/>',
   habits: '<rect x="3" y="3" width="18" height="18" rx="5"/><path d="m7 12 3 3 7-7"/>',
   edit: '<path d="m14 5 5 5M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11z"/>',
   play: '<path d="m8 5 11 7-11 7z"/>',
