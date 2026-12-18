@@ -205,15 +205,6 @@ function editPanel(): string {
   </div>`
 }
 
-function nextActivity(): string {
-  const date = today()
-  const minute = date.getHours() * 60 + date.getMinutes()
-  const entries = currentTemplate().blocks.map(block => ({ name: block.name, start: block.start }))
-  if (isWorkday(date)) entries.push({ name: state.meetingName, start: meetingStart })
-  const next = entries.filter(item => item.start > minute).sort((a, b) => a.start - b.start)[0]
-  return next ? testableMarkup(`<span class="next-label">Next up</span><strong>${escape(next.name)}</strong><time>${timeLabel(next.start)}</time>`, 'schedule-next') : ''
-}
-
 function schedule(): string {
   const date = today()
   const template = currentTemplate()
@@ -239,7 +230,6 @@ function schedule(): string {
       <button class="outline-button" data-action="edit">${icon(editing ? 'check' : 'edit', 16)}${editing ? 'Done' : 'Edit'}</button>
     </div>
     <div class="edit-panel-host">${editPanel()}</div>
-    <div class="next-up" id="next-up">${nextActivity()}</div>
     <div class="timeline-scroll" tabindex="-1"><div class="timeline">
       ${slots}<div class="timeline-end"><span class="time-label">20:00</span></div>
       ${blocks}${meeting}
@@ -475,10 +465,6 @@ function renderSchedule(): void {
     syncAttributes(saveButton, nextSaveButton)
     if (saveButton.innerHTML !== nextSaveButton.innerHTML) saveButton.innerHTML = nextSaveButton.innerHTML
   }
-  const nextUp = card.querySelector<HTMLElement>('.next-up')!
-  const nextUpContent = nextCard.querySelector<HTMLElement>('.next-up')!.innerHTML
-  if (nextUp.innerHTML !== nextUpContent) nextUp.innerHTML = nextUpContent
-
   const timeline = scroller.querySelector<HTMLElement>('.timeline')!
   const nextTimeline = nextScroller.querySelector<HTMLElement>('.timeline')!
   const slots = Array.from(timeline.querySelectorAll<HTMLElement>('.time-slot'))
@@ -500,11 +486,6 @@ function updateTimerDisplay(): void {
   if (bar) {
     bar.style.width = `${progress}%`
     bar.parentElement?.setAttribute('aria-valuenow', String(Math.round(progress)))
-  }
-  const next = document.getElementById('next-up')
-  if (next) {
-    const markup = nextActivity()
-    if (next.innerHTML !== markup) next.innerHTML = markup
   }
 }
 
