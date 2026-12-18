@@ -236,6 +236,13 @@ body:has(.layout[data-theme="red"]) { background: #1a121a; }
 .primary-button:hover { background: var(--accent-deep); }
 .schedule-card { overflow: hidden; }
 .schedule-card > .card-heading { padding: 19px 20px 17px; border-bottom: 1px solid var(--line); }
+.next-up { display: flex; align-items: center; gap: 9px; margin: 12px 18px 5px; padding: 9px 11px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-deep); font-size: 12px; }
+.next-up:empty { display: none; }
+.is-editing .next-up { height: 36px; overflow: hidden; }
+.is-editing .next-up:empty { display: flex; visibility: hidden; }
+.next-label { font-size: 10px; font-weight: 750; text-transform: uppercase; letter-spacing: .06em; }
+.next-up strong { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.next-up time { font-weight: 700; font-variant-numeric: tabular-nums; }
 .timeline-scroll {
   --timeline-viewport: 538px;
   max-height: var(--timeline-viewport);
