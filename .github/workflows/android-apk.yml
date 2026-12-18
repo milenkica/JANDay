@@ -46,7 +46,22 @@ jobs:
           npx cap sync android
       - name: Build debug APK
         working-directory: android
-        run: bash gradlew assembleDebug
+        run: |
+          set +e
+          bash gradlew assembleDebug > "$RUNNER_TEMP/gradle.log" 2>&1
+          result=$?
+          set -e
+          if [ "$result" -ne 0 ]; then
+            python3 - <<'PY'
+          import os
+          from pathlib import Path
+          log = Path(os.environ["RUNNER_TEMP"], "gradle.log").read_text(errors="replace")
+          tail = "\n".join(log.splitlines()[-70:])[-12000:]
+          escaped = tail.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          print("::error title=Gradle build output::" + escaped)
+          PY
+            exit "$result"
+          fi
       - name: Publish APK release
         env:
           GH_TOKEN: ${{ github.token }}
