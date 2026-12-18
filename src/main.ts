@@ -354,7 +354,7 @@ function render(): void {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', currentWeek() === 'red' ? '#1a121a' : '#101722')
   const scrollTop = document.querySelector<HTMLElement>('.timeline-scroll')?.scrollTop ?? 0
   root.innerHTML = testableMarkup(shell(page === 'home'
-    ? `${hero()}<div class="section-title"><h2>Daily overview</h2><span>Today</span></div><div class="dashboard-grid">${schedule()}<div class="side-cards">${waterCard()}${timerCard()}${diaryCard()}</div></div>`
+    ? `${hero()}<div class="section-title"><h2>Daily overview</h2><span>Today</span></div><div class="dashboard-grid">${schedule()}<div class="side-cards">${waterCard()}${isWorkday(today()) ? timerCard() : ''}${diaryCard()}</div></div>`
     : settings()), 'app')
   const timeline = document.querySelector<HTMLElement>('.timeline-scroll')
   if (timeline) timeline.scrollTop = scrollTop

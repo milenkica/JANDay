@@ -248,8 +248,7 @@ body:has(.layout[data-theme="red"]) { background: #1a121a; }
   max-height: var(--timeline-viewport);
   overflow: auto;
   overflow-anchor: none;
-  padding: calc(var(--timeline-viewport) / 2 - 15px) 18px;
-  padding-left: 14px;
+  padding: 12px 18px 18px 14px;
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
 }
