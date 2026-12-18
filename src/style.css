@@ -10,6 +10,7 @@
 }
 
 * { box-sizing: border-box; }
+html { overflow-anchor: none; }
 body { margin: 0; min-width: 320px; min-height: 100vh; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
 button, input, select { font: inherit; }
 button { cursor: pointer; }
@@ -315,6 +316,7 @@ body:has(.layout[data-theme="red"]) { background: #1a121a; }
 .slot-button:hover { background: var(--accent-soft); }
 .schedule-block {
   position: absolute;
+  touch-action: manipulation;
   z-index: 2;
   right: 0;
   left: 52px;

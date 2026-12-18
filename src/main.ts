@@ -13,6 +13,7 @@ let page: 'home' | 'settings' = 'home'
 let editing = false
 let selectedPreset: string | null = null
 let selectedBlock: string | null = null
+let lastBlockTap: { id: string; at: number } | null = null
 let selectedMeeting = false
 let settingsWeek: Week = weekFor(new Date())
 let notice = ''
@@ -116,7 +117,7 @@ function editPanel(): string {
     ...template.customPresets,
   ]
   return `<div class="edit-panel">
-    <p class="edit-hint">${block ? 'Tap a time slot to move this block, or tap the template area to return it.' : 'Choose a block, then tap a time slot. Tap a scheduled block to move it or return it to the templates.'} Tap the meeting to edit its details.</p>
+    <p class="edit-hint">Add by tapping a template block, then a time slot. Move by tapping a scheduled block, then a time slot. Remove by double-tapping a scheduled block. Tap the meeting to edit its details.</p>
     <div class="palette ${block ? 'return-target' : ''}" ${block ? 'data-action="return-block"' : ''}>${palette.map(item => `<button class="palette-item ${selectedPreset === item.id && !block ? 'chosen' : ''}" data-action="choose" data-id="${escape(item.id)}">${icon('general', 16)}${escape(item.name)}</button>`).join('')}</div>
     <form id="${selectedMeeting ? 'meeting-form' : 'block-form'}" class="block-form ${preset ? '' : 'is-placeholder'}" ${preset ? '' : 'inert aria-hidden="true"'}>
       <label>Name <input name="name" maxlength="40" required value="${escape(preset?.name ?? '')}"></label>
@@ -293,7 +294,34 @@ function render(): void {
   if (timeline) timeline.scrollTop = scrollTop
 }
 
-function renderSchedule(preserveViewport = true): void {
+function syncAttributes(current: Element, next: Element): void {
+  for (const attribute of Array.from(current.attributes)) {
+    if (!next.hasAttribute(attribute.name)) current.removeAttribute(attribute.name)
+  }
+  for (const attribute of Array.from(next.attributes)) {
+    if (current.getAttribute(attribute.name) !== attribute.value) current.setAttribute(attribute.name, attribute.value)
+  }
+}
+
+function syncKeyedButtons(parent: HTMLElement, nextParent: HTMLElement, selector: string, key: (element: HTMLElement) => string): void {
+  const existing = new Map(Array.from(parent.querySelectorAll<HTMLElement>(selector)).map(element => [key(element), element]))
+  const nextButtons = Array.from(nextParent.querySelectorAll<HTMLElement>(selector))
+  const wanted = new Set(nextButtons.map(key))
+  for (const [id, element] of existing) {
+    if (!wanted.has(id)) element.remove()
+  }
+  for (const next of nextButtons) {
+    const current = existing.get(key(next))
+    if (current) {
+      syncAttributes(current, next)
+      if (current.innerHTML !== next.innerHTML) current.innerHTML = next.innerHTML
+    } else {
+      parent.append(next)
+    }
+  }
+}
+
+function renderSchedule(): void {
   const card = document.querySelector<HTMLElement>('.schedule-card')
   const scroller = card?.querySelector<HTMLElement>('.timeline-scroll')
   if (!card || !scroller) { render(); return }
@@ -301,34 +329,46 @@ function renderSchedule(preserveViewport = true): void {
   const fragment = document.createElement('template')
   fragment.innerHTML = schedule()
   const nextCard = fragment.content.querySelector<HTMLElement>('.schedule-card')!
-  card.classList.toggle('is-editing', editing)
   const nextScroller = nextCard.querySelector<HTMLElement>('.timeline-scroll')!
   const scrollTop = scroller.scrollTop
-  const bounds = scroller.getBoundingClientRect()
-  const timelineVisible = bounds.bottom > 0 && bounds.top < window.innerHeight
-  const focused = document.activeElement instanceof HTMLElement && scroller.contains(document.activeElement)
-    ? { action: document.activeElement.dataset.action, id: document.activeElement.dataset.id, start: document.activeElement.dataset.start }
-    : null
-
-  for (const selector of ['.card-heading button', '.edit-panel-host', '.next-up']) {
-    const current = card.querySelector<HTMLElement>(selector)!
-    const next = nextCard.querySelector<HTMLElement>(selector)!
-    if (selector === '.card-heading button') current.replaceWith(next)
-    else if (current.innerHTML !== next.innerHTML) current.innerHTML = next.innerHTML
+  const wasEditing = card.classList.contains('is-editing')
+  card.classList.toggle('is-editing', editing)
+  const heading = card.querySelector<HTMLElement>('.card-heading button')!
+  const nextHeading = nextCard.querySelector<HTMLElement>('.card-heading button')!
+  if (heading.innerHTML !== nextHeading.innerHTML) heading.innerHTML = nextHeading.innerHTML
+  const host = card.querySelector<HTMLElement>('.edit-panel-host')!
+  const nextHost = nextCard.querySelector<HTMLElement>('.edit-panel-host')!
+  if (wasEditing !== editing) {
+    host.innerHTML = nextHost.innerHTML
+  } else if (editing) {
+    const palette = host.querySelector<HTMLElement>('.palette')!
+    const nextPalette = nextHost.querySelector<HTMLElement>('.palette')!
+    syncAttributes(palette, nextPalette)
+    syncKeyedButtons(palette, nextPalette, '.palette-item', element => element.dataset.id!)
+    const form = host.querySelector<HTMLFormElement>('.block-form')!
+    const nextForm = nextHost.querySelector<HTMLFormElement>('.block-form')!
+    syncAttributes(form, nextForm)
+    for (const input of Array.from(form.querySelectorAll<HTMLInputElement>('input'))) {
+      const nextInput = nextForm.elements.namedItem(input.name) as HTMLInputElement
+      if (input.getAttribute('value') !== nextInput.getAttribute('value')) {
+        input.setAttribute('value', nextInput.value)
+        input.value = nextInput.value
+      }
+    }
   }
+  const nextUp = card.querySelector<HTMLElement>('.next-up')!
+  const nextUpContent = nextCard.querySelector<HTMLElement>('.next-up')!.innerHTML
+  if (nextUp.innerHTML !== nextUpContent) nextUp.innerHTML = nextUpContent
+
   const timeline = scroller.querySelector<HTMLElement>('.timeline')!
-  timeline.replaceChildren(...Array.from(nextScroller.querySelector<HTMLElement>('.timeline')!.childNodes))
-  scroller.scrollTop = scrollTop
-
-  if (focused) {
-    const replacement = Array.from(scroller.querySelectorAll<HTMLElement>('[data-action]')).find(node =>
-      node.dataset.action === focused.action && node.dataset.id === focused.id && node.dataset.start === focused.start)
-    ;(replacement ?? scroller).focus({ preventScroll: true })
+  const nextTimeline = nextScroller.querySelector<HTMLElement>('.timeline')!
+  const slots = Array.from(timeline.querySelectorAll<HTMLElement>('.time-slot'))
+  const nextSlots = Array.from(nextTimeline.querySelectorAll<HTMLElement>('.time-slot'))
+  for (let i = 0; i < slots.length; i++) {
+    if (slots[i].innerHTML !== nextSlots[i].innerHTML) slots[i].innerHTML = nextSlots[i].innerHTML
   }
-  if (preserveViewport && timelineVisible) {
-    const delta = scroller.getBoundingClientRect().top - bounds.top
-    if (delta) window.scrollBy(0, delta)
-  }
+  syncKeyedButtons(timeline, nextTimeline, '.schedule-block', element => element.dataset.action === 'meeting' ? 'meeting' : 'block:' + element.dataset.id)
+  if (scroller.scrollTop !== scrollTop) scroller.scrollTop = scrollTop
 }
 
 function updateTimerDisplay(): void {
@@ -391,6 +431,7 @@ function returnSelectedBlock(): void {
 }
 
 async function handleAction(action: string, element: HTMLElement): Promise<void> {
+  if (action !== 'block') lastBlockTap = null
   if (action === 'home' || action === 'settings') {
     page = action
     if (action === 'settings') settingsWeek = currentWeek()
@@ -417,10 +458,13 @@ async function handleAction(action: string, element: HTMLElement): Promise<void>
     notice = ''
   } else if (action === 'block' && editing) {
     const id = element.dataset.id!
-    if (selectedBlock === id) {
-      selectedBlock = null
+    const at = performance.now()
+    if (selectedBlock === id && lastBlockTap?.id === id && at - lastBlockTap.at <= 350) {
+      returnSelectedBlock()
+      lastBlockTap = null
     } else {
       selectedBlock = id
+      lastBlockTap = { id, at }
     }
     selectedPreset = null
     selectedMeeting = false
@@ -474,7 +518,7 @@ async function handleAction(action: string, element: HTMLElement): Promise<void>
     }
     return
   }
-  if (['edit', 'choose', 'block', 'meeting', 'slot', 'return-block'].includes(action)) renderSchedule(action !== 'edit')
+  if (['edit', 'choose', 'block', 'meeting', 'slot', 'return-block'].includes(action)) renderSchedule()
   else render()
 }
 
