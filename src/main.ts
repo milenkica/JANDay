@@ -269,6 +269,16 @@ function timerCard(): string {
   </section>`
 }
 
+function diaryCard(): string {
+  return `<section class="card diary-card" aria-labelledby="diary-title">
+    <div class="card-heading"><span class="heading-icon timer-icon">${icon('diary')}</span>
+      <div class="heading-copy"><h2 id="diary-title">Dear Diary</h2><p>Saved automatically on this device</p></div>
+    </div>
+    <label class="diary-label" for="diary-note">Your note</label>
+    <textarea id="diary-note" rows="5" placeholder="Write a note…"></textarea>
+  </section>`
+}
+
 function customPresetList(): string {
   const presets = state.templates[settingsWeek].customPresets
   return presets.length ? `<div class="custom-list">${presets.map(item => `<div class="custom-row">
@@ -344,10 +354,25 @@ function render(): void {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', currentWeek() === 'red' ? '#1a121a' : '#101722')
   const scrollTop = document.querySelector<HTMLElement>('.timeline-scroll')?.scrollTop ?? 0
   root.innerHTML = testableMarkup(shell(page === 'home'
-    ? `${hero()}<div class="section-title"><h2>Daily overview</h2><span>Today</span></div><div class="dashboard-grid">${schedule()}<div class="side-cards">${waterCard()}${timerCard()}</div></div>`
+    ? `${hero()}<div class="section-title"><h2>Daily overview</h2><span>Today</span></div><div class="dashboard-grid">${schedule()}<div class="side-cards">${waterCard()}${timerCard()}${diaryCard()}</div></div>`
     : settings()), 'app')
   const timeline = document.querySelector<HTMLElement>('.timeline-scroll')
   if (timeline) timeline.scrollTop = scrollTop
+  const diary = document.querySelector<HTMLTextAreaElement>('#diary-note')
+  if (diary) diary.value = state.diary
+}
+
+function anchorTimelineToNow(): void {
+  const scroller = document.querySelector<HTMLElement>('.timeline-scroll')
+  const timeline = scroller?.querySelector<HTMLElement>('.timeline')
+  if (!scroller || !timeline) return
+  const date = new Date()
+  const minute = date.getHours() * 60 + date.getMinutes()
+  const slotStart = Math.max(dayStart, Math.min(dayEnd - 30, dayStart + Math.floor((minute - dayStart) / 30) * 30))
+  const timelineBounds = timeline.getBoundingClientRect()
+  const scrollerBounds = scroller.getBoundingClientRect()
+  const slotCenter = (slotStart - dayStart + 15) / (dayEnd - dayStart) * timelineBounds.height
+  scroller.scrollTop += timelineBounds.top - scrollerBounds.top + slotCenter - scroller.clientHeight / 2
 }
 
 function syncAttributes(current: Element, next: Element): void {
@@ -577,6 +602,7 @@ async function handleAction(action: string, element: HTMLElement): Promise<void>
   }
   if (['edit', 'choose', 'block', 'meeting', 'slot', 'return-block'].includes(action)) renderSchedule()
   else render()
+  if (action === 'home') anchorTimelineToNow()
 }
 
 function queueAction(task: () => Promise<void>): void {
@@ -647,6 +673,14 @@ root.addEventListener('click', event => {
     return
   }
   queueAction(() => handleAction(element.dataset.action!, element))
+})
+
+root.addEventListener('input', event => {
+  if (replacing) return
+  if (event.target instanceof HTMLTextAreaElement && event.target.id === 'diary-note') {
+    state.diary = event.target.value
+    persist()
+  }
 })
 
 root.addEventListener('change', event => {
@@ -727,6 +761,10 @@ async function initialize(): Promise<void> {
     await refreshClock()
     requestPersistentStorage()
     render()
+    anchorTimelineToNow()
+    window.addEventListener('pageshow', event => {
+      if (event.persisted && page === 'home') anchorTimelineToNow()
+    })
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         queueAction(async () => {

@@ -7,6 +7,7 @@ const paths: Record<string, string> = {
   timer: '<circle cx="12" cy="13" r="8"/><path d="M9 2h6m-3 3V2m6 5 2-2m-8 4v4l3 2"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
   save: '<path d="M4 3h13l4 4v14H3V3z"/><path d="M7 3v6h9V3M7 21v-8h10v8M13 5v2"/>',
+  diary: '<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M8 3v18M11 8h6m-6 4h6"/>',
   habits: '<rect x="3" y="3" width="18" height="18" rx="5"/><path d="m7 12 3 3 7-7"/>',
   edit: '<path d="m14 5 5 5M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11z"/>',
   play: '<path d="m8 5 11 7-11 7z"/>',

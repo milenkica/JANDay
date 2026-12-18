@@ -127,6 +127,8 @@ Edit mode should show available activity blocks outside the schedule and the sch
 
 ## Dashboard MVP
 
+Dear Diary appears below the work timer as a single local note. Edits are saved automatically and remain until the user changes or resets them. The note is included in JSON export and import.
+
 The Home dashboard and Settings now provide the daily schedule editor, time block creation, automatic week theme, water tracking, work stopwatch, and local JSON export. Home does not display a Daily habits card. Movement reminder settings have their own section. Android uses a Capacitor bridge to SQLite and the device's monotonic clock. Browser data uses IndexedDB and remains separate from Android data.
 
 The MVP uses 30-minute placement slots. Default blocks are Work (60 minutes), Core workout (30 minutes), and Walk (20 minutes). Coffee and Lunch can be created manually in Settings. The meeting starts with an editable 30-minute duration. These are starting values for the interface and do not impose fixed activity times.

@@ -22,6 +22,7 @@ export interface AppState {
   meetingName: string
   meetingMinutes: number
   movementMinutes: number | null
+  diary: string
   timer: Timer | null
 }
 
@@ -51,7 +52,7 @@ function newTemplate(): Template {
 }
 
 export function initialState(): AppState {
-  return { version: 1, templates: { blue: newTemplate(), red: newTemplate() }, days: {}, meetingName: 'Team meeting', meetingMinutes: 30, movementMinutes: null, timer: null }
+  return { version: 1, templates: { blue: newTemplate(), red: newTemplate() }, days: {}, meetingName: 'Team meeting', meetingMinutes: 30, movementMinutes: null, diary: '', timer: null }
 }
 
 export function dateKey(date: Date): string {

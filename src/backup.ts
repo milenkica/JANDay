@@ -34,7 +34,8 @@ export function parseBackup(text: string): AppState {
   if (!object(value) || value.version !== 1 || !object(value.templates)
     || !template(value.templates.blue) || !template(value.templates.red)
     || !object(value.days) || !name(value.meetingName) || !number(value.meetingMinutes, 5, 510)
-    || !(value.movementMinutes === null || number(value.movementMinutes, 1, 720))) throw new Error('Invalid backup')
+    || !(value.movementMinutes === null || number(value.movementMinutes, 1, 720))
+    || !(value.diary === undefined || typeof value.diary === 'string')) throw new Error('Invalid backup')
   for (const [date, day] of Object.entries(value.days)) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !object(day) || !number(day.water, 0, 4)
       || typeof day.walk !== 'boolean' || typeof day.workout !== 'boolean' || !Array.isArray(day.work)
@@ -44,6 +45,7 @@ export function parseBackup(text: string): AppState {
   if (timer !== null && (!object(timer) || typeof timer.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(timer.date)
     || !number(timer.startedAt) || !number(timer.elapsedMs) || !(timer.anchor === null || clockSample(timer.anchor)))) throw new Error('Invalid backup')
   const state = value as unknown as AppState
+  state.diary ??= ''
   // A restored stopwatch must not count time since the backup was made.
   if (state.timer) state.timer.anchor = null
   return state
