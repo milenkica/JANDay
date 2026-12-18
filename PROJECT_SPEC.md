@@ -98,6 +98,8 @@ The home-screen widget shows only the current day's schedule. Tapping the widget
 - The recurring team meeting at 11:30 appears on every Monday–Friday schedule, including otherwise blank workdays.
 - The user can customize activity block names and durations. These edits persist for that week theme and apply again in future weeks of the same color until edited again. For example, a one-hour Walk block configured in a BLUE week remains a one-hour Walk block in later BLUE weeks.
 - The meeting duration is configurable, as established above.
+- Settings lets the user create named time blocks with a duration for either the BLUE or RED template. Created blocks appear in the Home editor for placement. The optional block type identifies Work blocks for movement reminders.
+- Edit the fixed meeting's name and duration from the Home schedule editor. Its weekday recurrence and 11:30 start remain fixed.
 - The initial navigation is Home and Settings, with Home as the primary dashboard. Calendar and Statistics are outside the initial scope.
 
 ### Hosting
@@ -126,7 +128,7 @@ Edit mode should show available activity blocks outside the schedule and the sch
 
 ## Dashboard MVP
 
-The Home dashboard and Settings now provide the daily schedule editor, automatic week theme, water and habit tracking, work stopwatch, and local JSON export. Android uses a Capacitor bridge to SQLite and the device's monotonic clock. Browser data uses IndexedDB and remains separate from Android data.
+The Home dashboard and Settings now provide the daily schedule editor, time block creation, automatic week theme, water and habit tracking, work stopwatch, and local JSON export. Movement reminder settings have their own section. Android uses a Capacitor bridge to SQLite and the device's monotonic clock. Browser data uses IndexedDB and remains separate from Android data.
 
 The MVP uses 30-minute placement slots. Editable starting durations are 60 minutes for Work and Lunch, 30 minutes for Core workout and Coffee, and 20 minutes for Walk. The meeting starts with an editable 30-minute duration. These are starting values for the interface and do not impose fixed activity times.
 

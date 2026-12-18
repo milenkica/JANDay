@@ -1,9 +1,11 @@
 export type Week = 'blue' | 'red'
 export type BlockKind = 'work' | 'workout' | 'walk' | 'lunch' | 'coffee'
+export type ScheduleKind = BlockKind | 'custom'
 
 export interface Preset { name: string; duration: number }
-export interface Block extends Preset { id: string; kind: BlockKind; start: number }
-export interface Template { blocks: Block[]; presets: Record<BlockKind, Preset> }
+export interface CustomPreset extends Preset { id: string; kind: ScheduleKind }
+export interface Block extends Preset { id: string; kind: ScheduleKind; start: number }
+export interface Template { blocks: Block[]; presets: Record<BlockKind, Preset>; customPresets: CustomPreset[] }
 export interface ClockSample { wallMs: number; monoMs: number; bootId: string }
 export interface Timer {
   date: string
@@ -32,6 +34,7 @@ export const meetingStart = 11 * 60 + 30
 function newTemplate(): Template {
   return {
     blocks: [],
+    customPresets: [],
     presets: {
       work: { name: 'Work', duration: 60 },
       workout: { name: 'Core workout', duration: 30 },

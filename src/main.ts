@@ -1,6 +1,6 @@
 import './style.css'
 import { dateKey, dayEnd, dayStart, fits, formatDuration, getDay, initialState, isWorkoutDay, isWorkday, kinds, meetingStart, timeLabel, timerElapsed, weekFor, workTargetMs } from './domain'
-import type { AppState, Block, BlockKind, ClockSample, Preset, Week } from './domain'
+import type { AppState, Block, BlockKind, ClockSample, Preset, ScheduleKind, Week } from './domain'
 import { bottle, heroArt, icon } from './icons'
 import { clock, exportState, loadState, requestPersistentStorage, saveState } from './storage'
 
@@ -10,8 +10,10 @@ let sample: ClockSample = { wallMs: Date.now(), monoMs: performance.now(), bootI
 let sampleAt = performance.now()
 let page: 'home' | 'settings' = 'home'
 let editing = false
-let selectedKind: BlockKind | null = null
+let selectedPreset: string | null = null
 let selectedBlock: string | null = null
+let selectedMeeting = false
+let settingsWeek: Week = weekFor(new Date())
 let notice = ''
 let saveQueue: Promise<void> = Promise.resolve()
 let actionQueue: Promise<void> = Promise.resolve()
@@ -56,6 +58,16 @@ function today(): Date { return new Date() }
 function currentWeek(): Week { return weekFor(today()) }
 function currentTemplate() { return state.templates[currentWeek()] }
 
+function availablePreset(id: string): { preset: Preset; kind: ScheduleKind } | undefined {
+  const template = currentTemplate()
+  if (kinds.includes(id as BlockKind)) {
+    const kind = id as BlockKind
+    return { preset: template.presets[kind], kind }
+  }
+  const preset = template.customPresets.find(item => item.id === id)
+  return preset ? { preset, kind: preset.kind } : undefined
+}
+
 function shell(content: string): string {
   return `<div class="layout" data-theme="${currentWeek()}">
     <aside class="sidebar">
@@ -96,11 +108,15 @@ function editPanel(): string {
   if (!editing) return ''
   const template = currentTemplate()
   const block = template.blocks.find(item => item.id === selectedBlock)
-  const preset = block ?? (selectedKind ? template.presets[selectedKind] : null)
+  const preset = selectedMeeting ? { name: state.meetingName, duration: state.meetingMinutes } : block ?? (selectedPreset ? availablePreset(selectedPreset)?.preset : null)
+  const palette = [
+    ...kinds.map(kind => ({ id: kind, kind, name: template.presets[kind].name })),
+    ...template.customPresets,
+  ]
   return `<div class="edit-panel">
-    <p class="edit-hint">Choose a block, then tap a time slot. Tap a scheduled block to move or remove it.</p>
-    <div class="palette">${kinds.map(kind => `<button class="palette-item ${selectedKind === kind && !block ? 'chosen' : ''}" data-action="choose" data-kind="${kind}">${icon(kind, 16)}${escape(template.presets[kind].name)}</button>`).join('')}</div>
-    ${preset ? `<form id="block-form" class="block-form">
+    <p class="edit-hint">Choose a block, then tap a time slot. Tap a scheduled block to move or remove it. Tap the meeting to edit its details.</p>
+    <div class="palette">${palette.map(item => `<button class="palette-item ${selectedPreset === item.id && !block ? 'chosen' : ''}" data-action="choose" data-id="${escape(item.id)}">${icon(item.kind, 16)}${escape(item.name)}</button>`).join('')}</div>
+    ${preset ? `<form id="${selectedMeeting ? 'meeting-form' : 'block-form'}" class="block-form">
       <label>Name <input name="name" maxlength="40" required value="${escape(preset.name)}"></label>
       <label>Minutes <input name="duration" type="number" min="5" max="720" step="5" required value="${preset.duration}"></label>
       <button class="small-button" type="submit">Save details</button>
@@ -132,9 +148,9 @@ function schedule(): string {
   const blocks = template.blocks.map(block => `<button class="schedule-block kind-${block.kind} ${selectedBlock === block.id && editing ? 'selected' : ''}" style="top:${percent(block.start)};height:${height(block.duration)}" data-action="block" data-id="${escape(block.id)}" ${editing ? '' : 'disabled'}>
     ${icon(block.kind, 15)}<strong>${escape(block.name)}</strong><span>${timeLabel(block.start)}</span>
   </button>`).join('')
-  const meeting = isWorkday(date) ? `<div class="schedule-block meeting" style="top:${percent(meetingStart)};height:${height(state.meetingMinutes)}">
+  const meeting = isWorkday(date) ? `<button class="schedule-block meeting ${selectedMeeting && editing ? 'selected' : ''}" style="top:${percent(meetingStart)};height:${height(state.meetingMinutes)}" data-action="meeting" ${editing ? '' : 'disabled'}>
     ${icon('people', 15)}<strong>${escape(state.meetingName)}</strong><span>11:30</span>
-  </div>` : ''
+  </button>` : ''
   return `<section class="card schedule-card" aria-labelledby="schedule-title">
     <div class="card-heading">
       <span class="heading-icon schedule-icon">${icon('calendar')}</span>
@@ -208,13 +224,37 @@ function habitsCard(): string {
   </section>`
 }
 
+function customPresetList(): string {
+  const presets = state.templates[settingsWeek].customPresets
+  return presets.length ? `<div class="custom-list">${presets.map(item => `<div class="custom-row">
+    <span class="habit-icon">${icon(item.kind, 18)}</span><span class="habit-copy"><strong>${escape(item.name)}</strong><small>${item.duration} min</small></span>
+    <button class="outline-button" data-action="remove-preset" data-id="${escape(item.id)}">Remove</button>
+  </div>`).join('')}</div>` : '<p class="settings-note">No custom blocks in this template yet.</p>'
+}
+
 function settings(): string {
   return `<section class="settings-header"><h1>Settings</h1><p>Manage your local workspace preferences.</p></section>
     <section class="card settings-card">
-      <div class="card-heading"><span class="heading-icon schedule-icon">${icon('calendar')}</span><div class="heading-copy"><h2>Schedule & reminders</h2><p>Preferences for your daily plan</p></div></div>
-      <form id="settings-form" class="settings-form">
-        <label>Team meeting name <input name="meetingName" maxlength="40" required value="${escape(state.meetingName)}"></label>
-        <label>Team meeting duration <span>Minutes, starting at 11:30 on workdays</span><input name="meeting" type="number" min="5" max="510" step="5" required value="${state.meetingMinutes}"></label>
+      <div class="card-heading"><span class="heading-icon schedule-icon">${icon('calendar')}</span><div class="heading-copy"><h2>Time blocks</h2><p>Create blocks to place on the daily schedule</p></div></div>
+      <form id="create-block-form" class="settings-form">
+        <label>Week template <select name="week" id="settings-week">
+          <option value="blue" ${settingsWeek === 'blue' ? 'selected' : ''}>Blue week</option>
+          <option value="red" ${settingsWeek === 'red' ? 'selected' : ''}>Red week</option>
+        </select></label>
+        <label>Block name <input name="name" maxlength="40" required placeholder="e.g. Deep work"></label>
+        <label>Duration in minutes <input name="duration" type="number" min="5" max="720" step="5" required placeholder="e.g. 60"></label>
+        <label>Block type <span>Work blocks can receive movement reminders.</span><select name="kind">
+          <option value="custom">General</option>
+          <option value="work">Work</option><option value="workout">Workout</option><option value="walk">Walk</option>
+          <option value="lunch">Lunch</option><option value="coffee">Coffee</option>
+        </select></label>
+        <button class="primary-button" type="submit">${icon('plus', 16)} Add block</button>
+      </form>
+      <div id="custom-presets">${customPresetList()}</div>
+    </section>
+    <section class="card settings-card">
+      <div class="card-heading"><span class="heading-icon timer-icon">${icon('clock')}</span><div class="heading-copy"><h2>Movement reminders</h2><p>Reminders within scheduled Work blocks</p></div></div>
+      <form id="movement-form" class="settings-form">
         <label>Movement reminder interval <span>Minutes within scheduled Work blocks</span><input name="movement" type="number" min="1" max="720" placeholder="Not set" value="${state.movementMinutes ?? ''}"></label>
         <button class="primary-button" type="submit">Save settings</button>
       </form>
@@ -256,18 +296,20 @@ function updateTimerDisplay(): void {
 function selectSlot(start: number): void {
   const template = currentTemplate()
   const block = template.blocks.find(item => item.id === selectedBlock)
-  const preset = block ?? (selectedKind ? template.presets[selectedKind] : null)
+  const available = selectedPreset ? availablePreset(selectedPreset) : undefined
+  const preset = block ?? available?.preset
   if (!preset) return tell('Choose an activity block first.')
   if (!fits(template, start, preset.duration, state.meetingMinutes, block?.id)) {
     return tell('That block would overlap another block or extend beyond the day.')
   }
   if (block) block.start = start
-  else if (selectedKind) {
-    const item: Block = { ...preset, kind: selectedKind, start, id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}` }
+  else if (available) {
+    const item: Block = { name: preset.name, duration: preset.duration, kind: available.kind, start, id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}` }
     template.blocks.push(item)
   }
-  selectedKind = null
+  selectedPreset = null
   selectedBlock = null
+  selectedMeeting = false
   notice = ''
   persist()
 }
@@ -275,18 +317,22 @@ function selectSlot(start: number): void {
 async function handleAction(action: string, element: HTMLElement): Promise<void> {
   if (action === 'home' || action === 'settings') {
     page = action
+    if (action === 'settings') settingsWeek = currentWeek()
     editing = false
     selectedBlock = null
-    selectedKind = null
+    selectedPreset = null
+    selectedMeeting = false
     notice = ''
   } else if (action === 'edit') {
     editing = !editing
     selectedBlock = null
-    selectedKind = null
+    selectedPreset = null
+    selectedMeeting = false
     notice = ''
   } else if (action === 'choose') {
-    selectedKind = element.dataset.kind as BlockKind
+    selectedPreset = element.dataset.id ?? null
     selectedBlock = null
+    selectedMeeting = false
     notice = ''
   } else if (action === 'block' && editing) {
     const id = element.dataset.id!
@@ -297,7 +343,18 @@ async function handleAction(action: string, element: HTMLElement): Promise<void>
     } else {
       selectedBlock = id
     }
-    selectedKind = null
+    selectedPreset = null
+    selectedMeeting = false
+    notice = ''
+  } else if (action === 'meeting' && editing) {
+    selectedMeeting = !selectedMeeting
+    selectedBlock = null
+    selectedPreset = null
+    notice = ''
+  } else if (action === 'remove-preset') {
+    const template = state.templates[settingsWeek]
+    template.customPresets = template.customPresets.filter(item => item.id !== element.dataset.id)
+    persist()
     notice = ''
   } else if (action === 'slot' && editing) {
     selectSlot(Number(element.dataset.start))
@@ -344,6 +401,15 @@ root.addEventListener('click', event => {
   queueAction(() => handleAction(element.dataset.action!, element))
 })
 
+root.addEventListener('change', event => {
+  const target = event.target as HTMLSelectElement
+  if (target.id === 'settings-week' && (target.value === 'blue' || target.value === 'red')) {
+    settingsWeek = target.value
+    const list = document.getElementById('custom-presets')
+    if (list) list.innerHTML = customPresetList()
+  }
+})
+
 root.addEventListener('submit', event => {
   const form = event.target as HTMLFormElement
   event.preventDefault()
@@ -355,19 +421,36 @@ root.addEventListener('submit', event => {
     const template = currentTemplate()
     const block = template.blocks.find(item => item.id === selectedBlock)
     if (block && !fits(template, block.start, duration, state.meetingMinutes, block.id)) return tell('That duration overlaps another block or extends beyond the day.')
-    const preset: Preset | null = block ?? (selectedKind ? template.presets[selectedKind] : null)
+    const preset: Preset | null = block ?? (selectedPreset ? availablePreset(selectedPreset)?.preset ?? null : null)
     if (preset) { preset.name = name; preset.duration = duration; notice = ''; persist(); render() }
-  } else if (form.id === 'settings-form') {
-    const meetingName = String(data.get('meetingName') ?? '').trim()
-    const meeting = Number(data.get('meeting'))
-    const movement = String(data.get('movement') ?? '') === '' ? null : Number(data.get('movement'))
-    if (!meetingName || !Number.isInteger(meeting) || meeting < 5 || meeting > 510 || (movement !== null && (!Number.isInteger(movement) || movement < 1))) return tell('Enter valid settings.')
+  } else if (form.id === 'meeting-form') {
+    const meeting = Number(data.get('duration'))
+    const name = String(data.get('name') ?? '').trim()
+    if (!name || !Number.isInteger(meeting) || meeting < 5 || meeting > 510) return tell('Enter a valid meeting name and duration.')
     const conflict = Object.values(state.templates).some(template => template.blocks.some(block => block.start < meetingStart + meeting && block.start + block.duration > meetingStart))
     if (conflict) return tell('Meeting duration would overlap a scheduled block.')
-    state.meetingName = meetingName
+    state.meetingName = name
     state.meetingMinutes = meeting
+    selectedMeeting = false
+    notice = ''
+    persist()
+    render()
+  } else if (form.id === 'create-block-form') {
+    const name = String(data.get('name') ?? '').trim()
+    const duration = Number(data.get('duration'))
+    const week = data.get('week')
+    const kind = String(data.get('kind'))
+    if (!name || !Number.isInteger(duration) || duration < 5 || duration > 720 || (week !== 'blue' && week !== 'red') || (kind !== 'custom' && !kinds.includes(kind as BlockKind))) return tell('Enter a valid block name and duration.')
+    settingsWeek = week
+    state.templates[week].customPresets.push({ id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, name, duration, kind: kind as ScheduleKind })
+    notice = 'Time block added to the template.'
+    persist()
+    render()
+  } else if (form.id === 'movement-form') {
+    const movement = String(data.get('movement') ?? '') === '' ? null : Number(data.get('movement'))
+    if (movement !== null && (!Number.isInteger(movement) || movement < 1 || movement > 720)) return tell('Enter a valid reminder interval.')
     state.movementMinutes = movement
-    notice = 'Settings saved.'
+    notice = 'Movement reminder interval saved.'
     persist()
     render()
   }
@@ -389,7 +472,7 @@ async function initialize(): Promise<void> {
     })
     setInterval(() => {
       const key = dateKey(today())
-      if (key !== lastDate) { lastDate = key; editing = false; selectedBlock = null; selectedKind = null; render() }
+      if (key !== lastDate) { lastDate = key; editing = false; selectedBlock = null; selectedPreset = null; selectedMeeting = false; render() }
       updateTimerDisplay()
     }, 1000)
     setInterval(() => {

@@ -47,6 +47,7 @@ export async function loadState(): Promise<AppState | null> {
   const parsed = JSON.parse(value) as AppState
   if (parsed.version !== 1) throw new Error('This data was created by an unsupported version of JANDay')
   parsed.meetingName ??= 'Team meeting'
+  for (const template of Object.values(parsed.templates)) template.customPresets ??= []
   return parsed
 }
 

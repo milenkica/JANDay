@@ -10,7 +10,7 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; min-height: 100vh; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
-button, input { font: inherit; }
+button, input, select { font: inherit; }
 button { cursor: pointer; }
 button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid #719dff; outline-offset: 3px; }
 button:disabled { cursor: default; }
@@ -328,7 +328,7 @@ svg { flex-shrink: 0; }
 .palette-item.chosen { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-deep); }
 .block-form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-top: 12px; }
 .block-form label, .settings-form label { display: flex; flex-direction: column; gap: 5px; color: #46546a; font-size: 12px; font-weight: 700; }
-input {
+input, select {
   min-width: 0;
   min-height: 36px;
   padding: 7px 9px;
@@ -412,8 +412,11 @@ input {
 .settings-form { display: grid; gap: 15px; margin-top: 19px; }
 .settings-form label span { color: #748298; font-size: 11px; font-weight: 500; }
 .settings-form input { max-width: 220px; }
+.settings-form select { max-width: 220px; }
 .settings-form .primary-button { justify-self: start; }
 .settings-note { color: #758399; font-size: 12px; line-height: 1.5; }
+.custom-list { margin-top: 18px; }
+.custom-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid #e9edf3; }
 .settings-card > .outline-button { margin-top: 16px; }
 .notice {
   position: fixed;
