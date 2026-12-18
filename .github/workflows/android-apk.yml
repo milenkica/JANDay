@@ -1,0 +1,58 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'android/**'
+      - 'index.html'
+      - 'package*.json'
+      - 'vite.config.ts'
+      - 'capacitor.config.ts'
+      - 'tsconfig*.json'
+      - '.github/workflows/android-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
+      - name: Build web assets and sync Capacitor
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+      - name: Build debug APK
+        working-directory: android
+        run: bash gradlew assembleDebug
+      - name: Publish APK release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk JANDay-debug.apk
+          tag="android-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" JANDay-debug.apk \
+            --target "$GITHUB_SHA" --title "JANDay Android build ${GITHUB_RUN_NUMBER}" \
+            --notes "Installable Android debug build from ${GITHUB_SHA}. Debug builds may use a different signing key on each build." \
+            --prerelease
