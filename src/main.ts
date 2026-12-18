@@ -28,6 +28,62 @@ function escape(value: string): string {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;')
 }
 
+function durationLabel(minutes: number): string {
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return [hours ? `${hours}h` : '', rest ? `${rest}m` : ''].filter(Boolean).join(' ')
+}
+
+function durationField(minutes?: number, max = 720): string {
+  return `<div class="duration-field"><span>Duration</span>
+    <input type="hidden" name="duration" value="${minutes ?? ''}">
+    <button type="button" class="outline-button duration-trigger" data-duration-picker data-max="${max}">${minutes ? durationLabel(minutes) : 'Choose duration'}</button>
+  </div>`
+}
+
+function openDurationPicker(trigger: HTMLButtonElement): void {
+  const input = trigger.closest('form')?.querySelector<HTMLInputElement>('input[name="duration"]')
+  const layout = document.querySelector('.layout')
+  if (!input || !layout) return
+  const max = Number(trigger.dataset.max)
+  const current = Number(input.value)
+  const choices = [15, 30, 45, 60, 90, 120, 150, 180, 210, 240, 270, 300].filter(value => value <= max)
+  const dialog = document.createElement('dialog')
+  dialog.className = 'duration-dialog'
+  dialog.setAttribute('aria-labelledby', 'duration-title')
+  dialog.innerHTML = `<h2 id="duration-title">Choose duration</h2>
+    <div class="duration-options">${choices.map(value => `<button type="button" data-minutes="${value}" aria-pressed="${value === current}">${durationLabel(value)}</button>`).join('')}</div>
+    <div class="duration-custom"><label>Custom minutes <input type="number" min="5" max="${max}" step="5" value="${current || ''}" inputmode="numeric"></label>
+      <button type="button" class="outline-button" data-custom-duration>Use custom</button></div>
+    <p class="duration-error" role="status"></p>
+    <button type="button" class="outline-button" data-close-duration>Cancel</button>`
+  layout.append(dialog)
+  const apply = (minutes: number) => {
+    input.value = String(minutes)
+    input.setAttribute('value', String(minutes))
+    trigger.textContent = durationLabel(minutes)
+    dialog.close()
+  }
+  dialog.addEventListener('click', event => {
+    event.stopPropagation()
+    const target = event.target as HTMLElement
+    const choice = target.closest<HTMLElement>('[data-minutes]')
+    if (choice) return apply(Number(choice.dataset.minutes))
+    if (target.closest('[data-close-duration]')) return dialog.close()
+    if (target.closest('[data-custom-duration]')) {
+      const custom = dialog.querySelector<HTMLInputElement>('.duration-custom input')!
+      const value = Number(custom.value)
+      if (!Number.isInteger(value) || value < 5 || value > max || value % 5 !== 0) {
+        dialog.querySelector<HTMLElement>('.duration-error')!.textContent = `Enter 5–${max} minutes in 5-minute steps.`
+        return
+      }
+      apply(value)
+    }
+  })
+  dialog.addEventListener('close', () => { dialog.remove(); trigger.focus({ preventScroll: true }) }, { once: true })
+  dialog.showModal()
+}
+
 function now(): ClockSample {
   return { wallMs: Date.now(), monoMs: sample.monoMs + performance.now() - sampleAt, bootId: sample.bootId }
 }
@@ -123,7 +179,7 @@ function editPanel(): string {
     <div class="palette ${block ? 'return-target' : ''}" ${block ? 'data-action="return-block"' : ''}>${palette.map(item => `<button class="palette-item ${selectedPreset === item.id && !block ? 'chosen' : ''}" data-action="choose" data-id="${escape(item.id)}">${icon('general', 16)}${escape(item.name)}</button>`).join('')}</div>
     <form id="${selectedMeeting ? 'meeting-form' : 'block-form'}" class="block-form ${preset ? '' : 'is-placeholder'}" ${preset ? '' : 'inert aria-hidden="true"'}>
       <label>Name <input name="name" maxlength="40" required value="${escape(preset?.name ?? '')}"></label>
-      <label>Minutes <input name="duration" type="number" min="5" max="720" step="5" required value="${preset?.duration ?? ''}"></label>
+      ${durationField(preset?.duration, selectedMeeting ? 510 : 720)}
       <button class="small-button" type="submit">Save details</button>
     </form>
   </div>`
@@ -233,7 +289,7 @@ function settings(): string {
           <option value="red" ${settingsWeek === 'red' ? 'selected' : ''}>Red week</option>
         </select></label>
         <label>Block name <input name="name" maxlength="40" required placeholder="e.g. Deep work"></label>
-        <label>Duration in minutes <input name="duration" type="number" min="5" max="720" step="5" required placeholder="e.g. 60"></label>
+        ${durationField()}
         <button class="primary-button" type="submit">${icon('plus', 16)} Add block</button>
       </form>
       <div id="custom-presets">${customPresetList()}</div>
@@ -357,6 +413,10 @@ function renderSchedule(): void {
         input.value = nextInput.value
       }
     }
+    const durationTrigger = form.querySelector<HTMLButtonElement>('[data-duration-picker]')!
+    const nextDurationTrigger = nextForm.querySelector<HTMLButtonElement>('[data-duration-picker]')!
+    syncAttributes(durationTrigger, nextDurationTrigger)
+    if (durationTrigger.textContent !== nextDurationTrigger.textContent) durationTrigger.textContent = nextDurationTrigger.textContent
   }
   const nextUp = card.querySelector<HTMLElement>('.next-up')!
   const nextUpContent = nextCard.querySelector<HTMLElement>('.next-up')!.innerHTML
@@ -566,6 +626,12 @@ root.addEventListener('click', event => {
     return
   }
   const target = event.target as Element
+  const durationTrigger = target.closest<HTMLButtonElement>('[data-duration-picker]')
+  if (durationTrigger) {
+    event.preventDefault()
+    openDurationPicker(durationTrigger)
+    return
+  }
   if (editing && selectedBlock && target.closest('.edit-panel') && !target.closest('form')) {
     event.preventDefault()
     queueAction(async () => { returnSelectedBlock(); renderSchedule() })
